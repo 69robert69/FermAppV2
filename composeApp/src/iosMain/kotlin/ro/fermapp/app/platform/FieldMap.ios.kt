@@ -34,6 +34,12 @@ import platform.MapKit.MKPolyline
 import platform.MapKit.MKPolylineRenderer
 import platform.UIKit.UIColor
 import platform.UIKit.UIEdgeInsetsMake
+import platform.UIKit.UIGestureRecognizerStateBegan
+import platform.UIKit.UIGestureRecognizerStateCancelled
+import platform.UIKit.UIGestureRecognizerStateChanged
+import platform.UIKit.UIGestureRecognizerStateEnded
+import platform.UIKit.UIGestureRecognizerStateFailed
+import platform.UIKit.UILongPressGestureRecognizer
 import platform.UIKit.UITapGestureRecognizer
 import platform.darwin.NSObject
 import ro.fermapp.domain.Position
@@ -104,6 +110,27 @@ private class TapTarget(val map: MKMapView, val delegate: MapDelegate) : NSObjec
     }
 }
 
+/** Long presses: the recognizer reports the start, every move and the end, in points (dp). */
+@OptIn(ExperimentalForeignApi::class)
+private class LongPressTarget(val map: MKMapView) : NSObject() {
+    var handler: MapPressHandler? = null
+
+    @kotlinx.cinterop.ObjCAction
+    fun handle(recognizer: UILongPressGestureRecognizer) {
+        val target = handler ?: return
+        val (x, y) = recognizer.locationInView(map).useContents { x.toFloat() to y.toFloat() }
+        when (recognizer.state) {
+            UIGestureRecognizerStateBegan -> {
+                val coordinate = map.convertPoint(recognizer.locationInView(map), toCoordinateFromView = map)
+                target.onLongPress(coordinate.useContents { Position(longitude, latitude) }, x, y)
+            }
+            UIGestureRecognizerStateChanged -> target.onDrag(x, y)
+            UIGestureRecognizerStateEnded, UIGestureRecognizerStateCancelled, UIGestureRecognizerStateFailed -> target.onRelease()
+            else -> Unit
+        }
+    }
+}
+
 @OptIn(ExperimentalForeignApi::class)
 @Composable
 actual fun FieldMap(
@@ -115,6 +142,8 @@ actual fun FieldMap(
     onTap: ((Position) -> Unit)?,
     onPolygonTap: ((String) -> Unit)?,
     fitTo: List<Position>?,
+    pressHandler: MapPressHandler?,
+    gesturesEnabled: Boolean,
 ) {
     val delegate = remember { MapDelegate() }
     val map = remember {
@@ -133,6 +162,19 @@ actual fun FieldMap(
     }
     tapTarget.onTap = onTap
     tapTarget.onPolygonTap = onPolygonTap
+    val pressTarget = remember {
+        LongPressTarget(map).also { target ->
+            val recognizer = UILongPressGestureRecognizer(target = target, action = platform.objc.sel_registerName("handle:"))
+            // The same delay as on Android (550 ms), between a tap and a pan.
+            recognizer.minimumPressDuration = 0.55
+            map.addGestureRecognizer(recognizer)
+        }
+    }
+    pressTarget.handler = pressHandler
+    map.scrollEnabled = gesturesEnabled
+    map.zoomEnabled = gesturesEnabled
+    map.rotateEnabled = gesturesEnabled
+    map.pitchEnabled = gesturesEnabled
 
     UIKitView(
         factory = { map },

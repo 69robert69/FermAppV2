@@ -7,7 +7,7 @@ import ro.fermapp.domain.PolygonGeometry
 import ro.fermapp.domain.TillageHistoryEntry
 import ro.fermapp.domain.TillageSystem
 
-/** The API's response shapes, as in apps/mobile/src/api/types.ts. */
+/** The API's response shapes. */
 
 @Serializable
 enum class Role { ADMIN, FARM_MANAGER, OPERATOR, AGRONOMIST }

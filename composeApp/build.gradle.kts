@@ -71,10 +71,15 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0.0"
-        // The API address and the Google Maps key come from gradle.properties or the environment.
+        // The API address and the Google Maps and Gemini keys come from gradle.properties or the environment.
         val apiUrl = (project.findProperty("fermapp.apiUrl") as String?) ?: System.getenv("FERMAPP_API_URL") ?: "http://10.0.2.2:4000"
         val mapsKey = (project.findProperty("fermapp.mapsKey") as String?) ?: System.getenv("GOOGLE_MAPS_API_KEY") ?: ""
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
+        // Optional: without a key the copilot answers from the phone's own computation only.
+        val geminiKey = (project.findProperty("fermapp.geminiKey") as String?) ?: System.getenv("GEMINI_API_KEY") ?: ""
+        val geminiModel = (project.findProperty("fermapp.geminiModel") as String?) ?: System.getenv("GEMINI_MODEL") ?: "gemini-3.5-flash-lite"
+        buildConfigField("String", "GEMINI_KEY", "\"$geminiKey\"")
+        buildConfigField("String", "GEMINI_MODEL", "\"$geminiModel\"")
         manifestPlaceholders["mapsApiKey"] = mapsKey
     }
     buildFeatures {

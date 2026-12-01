@@ -1,6 +1,6 @@
 # Implementation plan and estimates
 
-The estimates are indicative and assume a team experienced in React Native, Node.js and GIS. One month means 20 working days.
+The estimates are indicative and assume a team experienced in Kotlin, Compose Multiplatform, Spring Boot and GIS. One month means 20 working days.
 
 ## Complexity per module, if the project started from scratch
 
@@ -41,7 +41,7 @@ The code in this repository covers all modules. The work below remains before la
 | Stage | Activities | Person-days |
 |---|---|--:|
 | 1. Device validation | Android and iOS builds, tests on real phones, maps, GPS, push, offline | 15 |
-| 2. External services | Accounts and real tests for Sentinel, OpenWeatherMap, Claude API and Expo Push | 10 |
+| 2. External services | Accounts and real tests for Sentinel, OpenWeatherMap, Claude API and push notifications | 10 |
 | 3. APIA data | Tests with real LPIS files and field adjustments | 5 |
 | 4. Agronomic validation | Review of the rotation rules, thresholds and soil thresholds by an agronomist | 8 |
 | 5. Security | Audit, penetration test, GDPR, privacy policy | 10 |

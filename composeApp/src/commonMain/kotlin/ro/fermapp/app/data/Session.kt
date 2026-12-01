@@ -12,7 +12,7 @@ data class AuthState(val status: AuthStatus = AuthStatus.LOADING, val session: S
     val farmId: String? get() = session?.farm?.id
 }
 
-/** The signed-in session, kept in encrypted storage like store/auth.ts. */
+/** The signed-in session, kept in encrypted storage. */
 object Auth {
     private const val STORAGE_KEY = "fermapp.session"
     private val state = MutableStateFlow(AuthState())

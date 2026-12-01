@@ -44,7 +44,7 @@ val AppJson = Json {
 
 class ApiError(val status: Int, val code: String, override val message: String, val details: List<ApiErrorDetail>? = null) : Exception(message)
 
-/** The user-facing reason an action failed, as lib/hooks.ts errorMessage. */
+/** The user-facing reason an action failed. */
 fun errorMessage(error: Throwable): String = when (error) {
     is ApiError -> error.details?.firstOrNull()?.message ?: error.message
     else -> "An unexpected problem occurred. Try again."
@@ -59,7 +59,7 @@ sealed interface SendResult<out T> {
 fun newOperationId(): String = "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".map { if (it == 'x') Random.nextInt(16).toString(16)[0] else it }.joinToString("")
 
 /**
- * The REST client of apps/mobile/src/api/client.ts: bearer token with a single
+ * The REST client of the FermApp API: bearer token with a single
  * shared refresh, offline reads from the last saved answer, and writes queued
  * in the outbox when there is no connection.
  */

@@ -1,15 +1,9 @@
-node_modules/
-dist/
 build/
-coverage/
-.expo/
 .env
 .env.*
 !.env.example
 *.log
 .DS_Store
-apps/mobile/android/
-apps/mobile/ios/
 apps/api/.tmp/
 
 # Gradle / Kotlin

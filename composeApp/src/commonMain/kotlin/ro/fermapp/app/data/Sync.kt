@@ -14,7 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 
 data class SyncState(val online: Boolean = true, val pending: Int = 0, val failed: Int = 0, val syncing: Boolean = false)
 
-/** The outbox sender of offline/sync.ts: changes go out in order when the connection returns. */
+/** The outbox sender: changes go out in order when the connection returns. */
 object Sync {
     private val state = MutableStateFlow(SyncState())
     val flow: StateFlow<SyncState> = state.asStateFlow()

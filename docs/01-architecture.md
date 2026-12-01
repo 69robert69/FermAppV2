@@ -3,28 +3,28 @@
 ## Overview
 
 ```text
-Mobile app (Expo)
-  SQLite: cache + offline queue
-  Zustand, TanStack Query
+Mobile app (Kotlin, Compose Multiplatform: Android and iOS)
+  Offline cache + outbox on the phone, query cache, on-phone copilot
         │ HTTPS REST + Socket.IO
         ▼
-Spring Boot API (stateless instances) ──── Redis: cache, locks, Socket.IO
+Spring Boot API in Kotlin (stateless instances) ──── Redis: cache, locks, Socket.IO
         │                         └─── Jobs: progress, alerts, reminders
         ▼
 PostgreSQL (JPA + Flyway)
 
 External services: Open-Meteo, OpenWeatherMap, SoilGrids, NASA POWER,
-Copernicus Sentinel-2, Claude API, Expo Push
+Copernicus Sentinel-2, Claude API (server), Gemini (optional, copilot wording)
 Sensors: MQTT, REST, WebSocket ──► the same ingestion point
 ```
 
-The agronomic rules live in `packages/domain` (TypeScript, used by the phone) and in `com.fermapp.api.domain` (Java, a line-by-line port used by the server). Both give the same areas, work capacity, rotation and ETA, so estimates stay identical online and offline; a change to a rule is made in both.
+The agronomic rules live in the `shared` Kotlin Multiplatform module (`ro.fermapp.domain`, used by the phone) and in `com.fermapp.api.domain` (Kotlin, used by the server). Both give the same areas, work capacity, rotation and ETA, so estimates stay identical online and offline; a change to a rule is made in both.
 
 ## Main decisions
 
 | Decision | Reason |
 |---|---|
-| Monorepo with a shared domain package | A single source for the agronomic formulas |
+| Kotlin on the phone and on the server | One language for the whole product; the domain rules read the same on both sides |
+| Compose Multiplatform for the app | One code base for Android and iOS, with native maps on each |
 | PostgreSQL in Docker | Runs the same locally and in the cloud, with no vendor lock-in |
 | GeoJSON geometry in a JSON column | Enough for the current features. PostGIS is added when spatial queries appear |
 | Active farm in the token, with membership in several farms | An agronomist consultant can work for several clients |
@@ -35,74 +35,79 @@ The agronomic rules live in `packages/domain` (TypeScript, used by the phone) an
 ## Backend structure
 
 ```text
-apps/api/                          Java 21, Spring Boot 3.5, Maven (mvnw)
+apps/api/                          Kotlin and Java 21, Spring Boot 3.5, Maven (mvnw)
 ├── Dockerfile, pom.xml, MIGRATION.md
 └── src/
     ├── main/resources/
-    │   ├── application.yml        configuration from the same environment variables
-    │   ├── db/migration/          Flyway migrations V1..V5 (the former Prisma migrations)
+    │   ├── application.yml        configuration from environment variables
+    │   ├── db/migration/          Flyway migrations V1..V5
     │   └── fonts/                 DejaVu Sans for PDF reports
-    ├── main/java/com/fermapp/api/
-    │   ├── config/                security, JSON, web pipeline, OpenAPI, WebSocket, Prisma takeover
+    ├── main/kotlin/com/fermapp/api/
     │   ├── common/                errors, envelope, rate limits, idempotency, cache, HTTP, storage
-    │   ├── security/              JWT (Spring Security, Nimbus HS256), roles, bcrypt
-    │   ├── domain/                agronomic rules (port of packages/domain)
+    │   ├── domain/                agronomic rules
     │   ├── persistence/           JPA entities and Spring Data repositories
-    │   ├── integrations/          Open-Meteo, OpenWeatherMap, SoilGrids, NASA POWER, Sentinel, Claude, Expo Push
-    │   ├── realtime/              Socket.IO v4 protocol over Spring WebSocket, farm rooms, /iot
-    │   ├── jobs/                  progress, reminders, alerts, soil retry, cleanup
-    │   ├── seed/                  demo data (SEED_DEMO_DATA=true)
+    │   ├── integrations/          Open-Meteo, OpenWeatherMap, SoilGrids, NASA POWER, Sentinel, Claude, push
     │   └── modules/               auth, team, dashboard, parcels, plans, crops, machines, work, tasks,
     │                              irrigation, weather, soil, satellite, intelligence, costs,
     │                              economics, reports, ai, iot, notifications, map
-    └── test/                      domain, security, JSON and web-layer tests
+    ├── main/java/com/fermapp/api/ (still Java)
+    │   ├── config/                security, JSON, web pipeline, OpenAPI, WebSocket
+    │   ├── security/              JWT (Spring Security, Nimbus HS256), roles, bcrypt
+    │   ├── realtime/              Socket.IO v4 protocol over Spring WebSocket, farm rooms, /iot
+    │   ├── jobs/                  progress, reminders, alerts, soil retry, cleanup
+    │   └── seed/                  demo data (SEED_DEMO_DATA=true)
+    └── test/                      domain, security, JSON, web-layer and contract tests;
+                                   DevLocal.kt starts the local database and the server
 ```
 
-## Frontend structure
+## Mobile app structure
 
 ```text
-apps/mobile/
-├── App.tsx, index.ts, app.config.ts, metro.config.js
-└── src/
-    ├── api/            HTTP client, types, TanStack Query
-    ├── components/     ui, ParcelShape, RunCard, pickers
-    ├── lib/            formatting and hooks
-    ├── navigation/     the 7 tabs and the secondary screens
-    ├── notifications/  push registration
-    ├── offline/        SQLite, queue, sync, background task
-    ├── realtime/       Socket.IO events
-    ├── screens/
-    │   ├── AuthScreen, DashboardScreen, MapScreen
-    │   ├── ParcelEditorScreen, ParcelDetailScreen
-    │   ├── WorkScreen, MachinesScreen, TasksScreen
-    │   ├── IrrigationScreen, ReportsScreen
-    │   └── AssistantScreen, SettingsScreen
-    ├── store/auth.ts   session in secure storage
-    └── theme.ts        colours, fonts, spacing
+composeApp/src/
+├── commonMain/kotlin/ro/fermapp/app/
+│   ├── App.kt              entry point: theme, session, loading screen, tabs
+│   ├── data/               REST client (Ktor), query cache, offline store and outbox, session,
+│   │                       live updates (Socket.IO), models; copilot/ repository, store, Gemini
+│   ├── di/                 AppContainer: services and ViewModels wired by hand
+│   ├── navigation/         routes, tabs, Navigator, the navigation graph
+│   ├── platform/           what Android and iOS provide: maps, files, location, secure storage
+│   └── presentation/
+│       ├── screens/        Dashboard, Map, Work, To Do, Calendar, Irrigation, Reports, AI,
+│       │                   parcel detail, editor and wizard, machines, catalog, satellite, settings
+│       ├── features/       parcel intelligence, plans, tillage, economics, weather, charts
+│       ├── components/     text, panels, fields, run cards, formatting
+│       ├── copilot/        the on-phone copilot (MVVM: CopilotViewModel + StateFlow)
+│       ├── radial/         the parcel action wheel on the map and its sheets
+│       ├── loading/        the growing-plant loading screen
+│       └── theme/          colours, spacing, text styles
+├── androidMain/            Google Maps, OkHttp, encrypted preferences, file picker
+└── iosMain/                MapKit, NSURLSession, Keychain, document picker
+shared/src/commonMain/kotlin/ro/fermapp/domain/   the domain layer and the copilot engine
+iosApp/                                           the SwiftUI host
 ```
 
 ## Module coverage
 
 | # | Module | Server | Mobile |
 |---|---|---|---|
-| 1 | Parcels and map | `modules/parcels` | `MapScreen`, `ParcelEditorScreen` |
+| 1 | Parcels and map | `modules/parcels` | `MapScreen`, `ParcelEditorScreen`, the action wheel |
 | 2 | Crop history | `modules/crops` | Parcel, Crops tab |
-| 3 | Rotation engine | `domain/rotation.ts` | Parcel, Rotation tab |
+| 3 | Rotation engine | `domain/rotation` | Parcel, Rotation tab |
 | 4 | Machines | `modules/machines` | `MachinesScreen` |
 | 5 | Work | `modules/work` | `WorkScreen` |
 | 6 | To Do | `modules/tasks` | `TasksScreen` |
 | 7 | Irrigation | `modules/irrigation` | `IrrigationScreen` |
-| 8 | Open-Meteo | `integrations/openMeteo.ts` | Parcel, Weather tab |
+| 8 | Open-Meteo | `integrations/OpenMeteoClient` | Parcel, Weather tab |
 | 9 | OpenWeatherMap and alerts | `modules/weather` | Dashboard, notifications |
 | 10 | Soil analysis | `modules/soil` | Parcel, Soil tab |
-| 11 | Crop recommendations | `domain/recommendations.ts` | Parcel, Rotation tab |
-| 12 | NASA POWER | `integrations/nasaPower.ts` | Recommendations and the `/climate`, `/development` API |
-| 13 | Work windows | `domain/windows.ts` | Parcel, Work windows tab |
-| 14 | Water requirement | `domain/water.ts` | Parcel, Water tab |
+| 11 | Crop recommendations | `domain/crops` | Parcel, Rotation tab |
+| 12 | NASA POWER | `integrations/NasaPowerClient` | Recommendations and the `/climate`, `/development` API |
+| 13 | Work windows | `domain/weather` | Parcel, Work windows tab |
+| 14 | Water requirement | `domain/crops` | Parcel, Water tab |
 | 15 | Satellite and NDVI | `modules/satellite` | Parcel, Satellite tab, colours on the map |
 | 16 | Costs | `modules/costs` | Parcel, Costs tab |
 | 17 | PDF and Excel reports | `modules/reports` | `ReportsScreen` |
-| 18 | AI assistant | `modules/ai` | `AssistantScreen` |
+| 18 | AI assistant and copilot | `modules/ai` | AI tab: the copilot on the phone and the server's parcel assistant |
 | 19 | IoT | `modules/iot` | API only, ready for integration |
 
 ## Roles and permissions

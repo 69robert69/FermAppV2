@@ -15,7 +15,7 @@ import kotlinx.serialization.serializer
 import kotlin.time.Clock
 
 /**
- * A small stand-in for React Query: every screen asks for data by key, the
+ * A small query cache: every screen asks for data by key, the
  * answer is shared and cached, and changes invalidate the keys they affect.
  * Keys follow the original app ("parcels", "tasks", "parcel/123"...).
  */
@@ -76,6 +76,14 @@ object Queries {
     /** Puts a value in the cache directly, after an action returned it. */
     fun <T> set(key: String, value: T) {
         entries[key]?.state?.value = QueryState(value, null, false, Clock.System.now().toEpochMilliseconds())
+    }
+
+    /** Changes the cached value of a key in place, if a screen has loaded it. */
+    @Suppress("UNCHECKED_CAST")
+    fun <T> update(key: String, transform: (T) -> T) {
+        val state = entries[key]?.state ?: return
+        val current = state.value.data as T? ?: return
+        state.value = state.value.copy(data = transform(current))
     }
 
     fun clear() = entries.clear()

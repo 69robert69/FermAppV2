@@ -12,6 +12,11 @@ import ro.fermapp.domain.Position
 /** Base address of the FermApp API, for example http://10.0.2.2:4000. */
 expect val apiOrigin: String
 
+/** Optional Gemini key and model for the copilot's wording; an empty key turns Gemini off. */
+expect val geminiApiKey: String
+
+expect val geminiModel: String
+
 /** Directory for the offline cache and the outbox. It survives app restarts. */
 expect val appDataDir: Path
 
@@ -54,8 +59,21 @@ data class MapLine(val id: String, val points: List<Position>, val color: Long, 
 data class MapCamera(val center: Position, val zoom: Float)
 
 /**
+ * A long press on the map and the drag that may follow it, in dp from the top left of the map.
+ * After [onLongPress] the gesture belongs to the handler: the map neither pans nor taps.
+ */
+interface MapPressHandler {
+    fun onLongPress(position: Position, x: Float, y: Float)
+
+    fun onDrag(x: Float, y: Float)
+
+    fun onRelease()
+}
+
+/**
  * The satellite map with parcels, machines and lines. Google Maps on Android, MapKit on iOS.
  * [onTap] receives map taps (used to draw parcels); [onPolygonTap] receives the polygon id.
+ * [pressHandler] receives long presses; [gesturesEnabled] false keeps the map still.
  */
 @Composable
 expect fun FieldMap(
@@ -67,6 +85,8 @@ expect fun FieldMap(
     onTap: ((Position) -> Unit)?,
     onPolygonTap: ((String) -> Unit)?,
     fitTo: List<Position>?,
+    pressHandler: MapPressHandler? = null,
+    gesturesEnabled: Boolean = true,
 )
 
 /** The phone's current position, or null without permission or a fix. */

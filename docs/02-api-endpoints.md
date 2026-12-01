@@ -1,6 +1,6 @@
 # API endpoints
 
-File generated with `npm run docs:api`. The base path is `/api/v1`. There are 112 endpoints.
+Written from the API's OpenAPI document, served live at `/api/docs.json`. The base path is `/api/v1`. There are 112 endpoints.
 Interactive Swagger documentation runs at `/api/docs`.
 
 ## AI Assistant
