@@ -78,7 +78,7 @@ With 30,000 parcels and a check every 30 minutes, calls without grouping would r
 | NASA POWER | Results are cached for 7 days |
 | Sentinel Hub / Copernicus | Usage is measured in processing units, so downloads must be scheduled per farm |
 | Claude API | Monthly per-farm limits and token monitoring are required |
-| Expo Push | Sent in batches of 100 notifications |
+| Push notifications | Sent in batches of 100 notifications |
 
 ## Observability
 

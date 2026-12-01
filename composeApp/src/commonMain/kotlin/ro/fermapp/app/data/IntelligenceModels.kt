@@ -10,7 +10,7 @@ import ro.fermapp.domain.SoilIndices
 import ro.fermapp.domain.SprayAlert
 import ro.fermapp.domain.VegetationHealth
 
-/** The response of /parcels/{id}/intelligence, as features/intelligence/api.ts. */
+/** The response of /parcels/{id}/intelligence. */
 
 @Serializable
 data class WeatherDay(

@@ -30,7 +30,7 @@
     <!-- Same Kotlin as the Gradle build (composeApp, shared) -->
     <kotlin.version>2.2.20</kotlin.version>
     <embedded-postgres.version>2.1.0</embedded-postgres.version>
-    <embedded-postgres-binaries.version>17.2.0</embedded-postgres-binaries.version>
+    <embedded-postgres-binaries.version>18.6.0</embedded-postgres-binaries.version>
   </properties>
 
   <repositories>

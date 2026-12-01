@@ -43,6 +43,12 @@ import ro.fermapp.domain.Position
 actual val apiOrigin: String
     get() = (NSBundle.mainBundle.objectForInfoDictionaryKey("FermAppApiUrl") as? String) ?: "http://localhost:4000"
 
+actual val geminiApiKey: String
+    get() = (NSBundle.mainBundle.objectForInfoDictionaryKey("FermAppGeminiKey") as? String) ?: ""
+
+actual val geminiModel: String
+    get() = (NSBundle.mainBundle.objectForInfoDictionaryKey("FermAppGeminiModel") as? String) ?: "gemini-3.5-flash-lite"
+
 @OptIn(ExperimentalForeignApi::class)
 actual val appDataDir: Path
     get() {

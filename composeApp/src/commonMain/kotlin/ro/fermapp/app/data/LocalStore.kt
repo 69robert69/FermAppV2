@@ -11,7 +11,7 @@ import ro.fermapp.app.platform.fileSystem
 import kotlin.time.Clock
 
 /**
- * The phone's offline storage, as offline/db.ts kept it in SQLite:
+ * The phone's offline storage:
  * the last answer of every read, and the changes waiting for a connection.
  * Files are small JSON documents, one per cached read plus one outbox.
  */

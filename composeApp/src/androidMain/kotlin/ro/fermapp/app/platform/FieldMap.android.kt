@@ -1,9 +1,20 @@
 package ro.fermapp.app.platform
 
+import android.graphics.Point
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import com.google.maps.android.compose.CameraPositionState
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.graphics.Color
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
@@ -22,6 +33,46 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import ro.fermapp.domain.Position
 
 private fun Position.latLng() = LatLng(lat, lng)
+
+/** Between a tap (opens the parcel sheet) and a map pan. */
+private const val LONG_PRESS_MS = 550L
+
+/** Finger travel, in dp, allowed before the press counts as a pan instead. */
+private const val LONG_PRESS_SLOP_DP = 12f
+
+/**
+ * Watches touches before the map sees them. A still press of [LONG_PRESS_MS] starts the handler;
+ * from then on the gesture is consumed, so the map receives a cancel and neither pans nor taps.
+ */
+private suspend fun PointerInputScope.detectLongPress(density: Float, camera: CameraPositionState, handler: () -> MapPressHandler?) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (handler() == null) return@awaitEachGesture
+        val slop = LONG_PRESS_SLOP_DP * density
+        // Waits for the delay; a move beyond the slop, a second finger or a release means it was not a long press.
+        val interrupted = withTimeoutOrNull(LONG_PRESS_MS) {
+            var ended = false
+            while (!ended) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id }
+                ended = change == null || !change.pressed || event.changes.size > 1 || (change.position - down.position).getDistance() > slop
+            }
+            true
+        }
+        if (interrupted != null) return@awaitEachGesture
+        val target = handler() ?: return@awaitEachGesture
+        val latLng = camera.projection?.fromScreenLocation(Point(down.position.x.toInt(), down.position.y.toInt())) ?: return@awaitEachGesture
+        target.onLongPress(Position(latLng.longitude, latLng.latitude), down.position.x / density, down.position.y / density)
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id }
+            event.changes.forEach { it.consume() }
+            if (change == null || !change.pressed) break
+            target.onDrag(change.position.x / density, change.position.y / density)
+        }
+        target.onRelease()
+    }
+}
 
 /** Hue (0-360) of an ARGB colour, for the default marker icon. */
 private fun hueOf(argb: Long): Float {
@@ -49,6 +100,8 @@ actual fun FieldMap(
     onTap: ((Position) -> Unit)?,
     onPolygonTap: ((String) -> Unit)?,
     fitTo: List<Position>?,
+    pressHandler: MapPressHandler?,
+    gesturesEnabled: Boolean,
 ) {
     val cameraState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(camera.center.latLng(), camera.zoom)
@@ -60,9 +113,21 @@ actual fun FieldMap(
         runCatching { cameraState.animate(CameraUpdateFactory.newLatLngBounds(bounds, 120)) }
     }
     val properties = remember { MapProperties(mapType = MapType.HYBRID, isMyLocationEnabled = false) }
-    val settings = remember { MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false, compassEnabled = true) }
+    val settings = remember(gesturesEnabled) {
+        MapUiSettings(
+            zoomControlsEnabled = false,
+            mapToolbarEnabled = false,
+            compassEnabled = true,
+            scrollGesturesEnabled = gesturesEnabled,
+            zoomGesturesEnabled = gesturesEnabled,
+            rotationGesturesEnabled = gesturesEnabled,
+            tiltGesturesEnabled = gesturesEnabled,
+        )
+    }
+    val handler by rememberUpdatedState(pressHandler)
+    val density = LocalDensity.current.density
     GoogleMap(
-        modifier = modifier,
+        modifier = modifier.pointerInput(Unit) { detectLongPress(density, cameraState) { handler } },
         cameraPositionState = cameraState,
         properties = properties,
         uiSettings = settings,

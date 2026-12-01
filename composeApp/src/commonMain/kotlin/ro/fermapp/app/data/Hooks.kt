@@ -18,8 +18,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import ro.fermapp.app.platform.appDataDir
 import ro.fermapp.app.platform.fileSystem
-import ro.fermapp.app.ui.isRunActive
-import ro.fermapp.app.ui.rememberNow
+import ro.fermapp.app.presentation.components.isRunActive
+import ro.fermapp.app.presentation.components.rememberNow
 import ro.fermapp.domain.FieldStatus
 import ro.fermapp.domain.FieldTask
 import ro.fermapp.domain.TillageSetting
@@ -76,7 +76,7 @@ fun rememberFieldStatuses(): Map<String, FieldStatus> {
 
 /**
  * Small preferences kept on the phone (tillage costs, catalog filters, diesel price),
- * as zustand's persist kept them in AsyncStorage. One JSON file per store.
+ * One JSON file per store.
  */
 class Prefs<T>(private val name: String, private val serializer: KSerializer<T>, default: T) {
     private val file = appDataDir / "prefs" / "$name.json"

@@ -28,6 +28,10 @@ object AndroidContext {
 
 actual val apiOrigin: String get() = BuildConfig.API_URL
 
+actual val geminiApiKey: String get() = BuildConfig.GEMINI_KEY
+
+actual val geminiModel: String get() = BuildConfig.GEMINI_MODEL
+
 actual val appDataDir: Path get() = (AndroidContext.app.filesDir.toOkioPath() / "fermapp")
 
 actual val fileSystem: FileSystem get() = FileSystem.SYSTEM
