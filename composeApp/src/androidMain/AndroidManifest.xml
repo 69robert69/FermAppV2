@@ -7,6 +7,14 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Google Play services must be visible to the app (Android 11+ package visibility). Phones
+         ship them as a system app everyone can see; where they were installed by hand, as on
+         emulators, Maps and location report them missing without this declaration. -->
+    <queries>
+        <package android:name="com.google.android.gms" />
+        <package android:name="com.android.vending" />
+    </queries>
+
     <application
         android:name=".FermApplication"
         android:allowBackup="false"

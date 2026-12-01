@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,6 +50,7 @@ import ro.fermapp.app.data.AuthStatus
 import ro.fermapp.app.data.Queries
 import ro.fermapp.app.data.Sync
 import ro.fermapp.app.data.Toast
+import ro.fermapp.app.loading.AppLoader
 import ro.fermapp.app.screens.AssistantScreen
 import ro.fermapp.app.screens.AuthScreen
 import ro.fermapp.app.screens.CalendarScreen
@@ -128,12 +130,16 @@ fun App() {
             Sync.start()
         }
         val auth by Auth.flow.collectAsState()
+        var loaderDone by remember { mutableStateOf(false) }
         Box(Modifier.fillMaxSize().background(FarmColors.loam)) {
             when (auth.status) {
                 AuthStatus.LOADING -> Unit
                 AuthStatus.SIGNED_OUT -> AuthScreen()
                 AuthStatus.SIGNED_IN -> SignedIn()
             }
+            // Loading steps: the app itself, then the saved session. The app composes underneath.
+            val sessionReady = auth.status != AuthStatus.LOADING
+            if (!loaderDone) AppLoader(progress = if (sessionReady) 1.0 else 0.5, onFinish = { loaderDone = true })
         }
     }
 }

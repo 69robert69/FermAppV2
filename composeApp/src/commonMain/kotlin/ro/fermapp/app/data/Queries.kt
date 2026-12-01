@@ -80,7 +80,15 @@ object Queries {
 
     fun clear() = entries.clear()
 
-    suspend fun prefetch(key: String, loader: suspend () -> Any?) = fetch(key, loader)
+    /**
+     * Fills the offline store ahead of time. A key already shown is refreshed with its own typed
+     * loader; otherwise only [warm] runs. It must not create the entry: the screen that later asks
+     * for the key would get the raw JSON of [warm] cast to its own type, and crash.
+     */
+    suspend fun prefetch(key: String, warm: suspend () -> Any?) {
+        val existing = entries[key]
+        if (existing != null) fetch(key, existing.loader) else warm()
+    }
 }
 
 /** Data for a screen: cached, shared by key, refreshed when stale. */
