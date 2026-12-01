@@ -111,16 +111,18 @@ object Api {
     @kotlinx.serialization.Serializable
     private data class RefreshBody(val refreshToken: String)
 
-    private suspend fun request(path: String, build: io.ktor.client.request.HttpRequestBuilder.() -> Unit, canRefresh: Boolean = true): HttpResponse {
+    // Not named `build`: inside the request block that name is HttpRequestBuilder.build(), which
+    // would silently drop the method, headers and body set by the caller.
+    private suspend fun request(path: String, configure: io.ktor.client.request.HttpRequestBuilder.() -> Unit, canRefresh: Boolean = true): HttpResponse {
         val token = Auth.current.session?.accessToken
         val response = http.request("$apiUrl$path") {
             header(HttpHeaders.Accept, "application/json")
             if (token != null) header(HttpHeaders.Authorization, "Bearer $token")
-            build()
+            configure()
         }
         if (response.status.value == 401 && canRefresh && token != null) {
             val renewed = refreshAccessToken()
-            if (renewed != null) return request(path, build, false)
+            if (renewed != null) return request(path, configure, false)
         }
         return response
     }
