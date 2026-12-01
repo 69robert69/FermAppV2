@@ -77,18 +77,18 @@ class IotController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "List IoT devices")
     fun list(auth: AuthContext): ResponseEntity<ApiResponse<List<IotDeviceView>>> =
-        ApiResponse.ok(devices.findByFarmIdOrderByNameAsc(auth.farmId()).map { IotDeviceView.of(it) })
+        ApiResponse.ok(devices.findByFarmIdOrderByNameAsc(auth.farmId).map { IotDeviceView.of(it) })
 
     @PostMapping("/devices")
     @Access(AccessGroup.MANAGERS)
     @Operation(summary = "Register a device. The key is shown only once.")
     fun create(auth: AuthContext, @Valid @RequestBody body: DeviceCreate): ResponseEntity<ApiResponse<CreatedDevice>> {
         if (body.parcelId != null) {
-            access.requireParcel(auth.farmId(), body.parcelId)
+            access.requireParcel(auth.farmId, body.parcelId)
         }
         val key = IotService.generateDeviceKey()
         val device = IotDevice()
-        device.farmId = auth.farmId()
+        device.farmId = auth.farmId
         device.name = body.name!!
         device.kind = body.kind!!
         device.protocol = body.protocol!!
@@ -102,7 +102,7 @@ class IotController(
     @Access(AccessGroup.MANAGERS)
     @Operation(summary = "Delete a device and its readings")
     fun delete(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<Void> {
-        if (devices.deleteInFarm(id, auth.farmId()) == 0) {
+        if (devices.deleteInFarm(id, auth.farmId) == 0) {
             throw Errors.notFound("Device")
         }
         return ApiResponse.noContent()
@@ -117,7 +117,7 @@ class IotController(
         @RequestParam(required = false) @Size(max = 60) metric: String?,
         @RequestParam(defaultValue = "100") @Min(1) @Max(1000) limit: Int,
     ): ResponseEntity<ApiResponse<List<IotReadingView>>> {
-        val device = devices.findByIdAndFarmId(id, auth.farmId()).orElseThrow { Errors.notFound("Device") }
+        val device = devices.findByIdAndFarmId(id, auth.farmId).orElseThrow { Errors.notFound("Device") }
         // String.trim() semantics: control characters and spaces only.
         val filter = metric?.trim { it <= ' ' }
         val page = PageRequest.of(0, limit)

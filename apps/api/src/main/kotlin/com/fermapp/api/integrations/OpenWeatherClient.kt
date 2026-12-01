@@ -30,7 +30,7 @@ class OpenWeatherClient(
                 .queryParam("lat", Js.toFixed(lat, 4))
                 .queryParam("lon", Js.toFixed(lng, 4))
                 .queryParam("units", "metric")
-                .queryParam("appid", properties.openweatherApiKey() ?: "")
+                .queryParam("appid", properties.openweatherApiKey ?: "")
                 .build().encode().toUriString()
             val data = http.fetchJson(UpstreamRequest.get("OpenWeatherMap", url))
             expandOwmForecast(data.path("list"), data.path("city").path("timezone").asLong(), System.currentTimeMillis())

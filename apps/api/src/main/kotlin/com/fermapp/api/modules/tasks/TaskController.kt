@@ -126,7 +126,7 @@ class TaskController(
         @RequestParam(defaultValue = "false") @Pattern(regexp = "true|false") mine: String,
     ): ResponseEntity<ApiResponse<List<TaskWithRefs>>> {
         val spec = Specification<Task> { root, _, cb ->
-            val predicates = mutableListOf<Predicate>(cb.equal(root.get<UUID>("farmId"), auth.farmId()))
+            val predicates = mutableListOf<Predicate>(cb.equal(root.get<UUID>("farmId"), auth.farmId))
             if (status != null) {
                 predicates += cb.equal(root.get<TaskStatus>("status"), status)
             }
@@ -134,7 +134,7 @@ class TaskController(
                 predicates += cb.equal(root.get<UUID>("parcelId"), parcelId)
             }
             if (mine == "true") {
-                predicates += cb.equal(root.get<UUID>("assigneeId"), auth.userId())
+                predicates += cb.equal(root.get<UUID>("assigneeId"), auth.userId)
             }
             cb.and(*predicates.toTypedArray())
         }
@@ -147,13 +147,13 @@ class TaskController(
     @Operation(summary = "Create a task")
     fun create(auth: AuthContext, @Valid @RequestBody body: TaskCreate): ResponseEntity<ApiResponse<TaskWithRefs>> {
         if (body.parcelId != null) {
-            access.requireParcel(auth.farmId(), body.parcelId)
+            access.requireParcel(auth.farmId, body.parcelId)
         }
         if (body.assigneeId != null) {
-            access.requireMember(auth.farmId(), body.assigneeId)
+            access.requireMember(auth.farmId, body.assigneeId)
         }
         val task = Task()
-        task.farmId = auth.farmId()
+        task.farmId = auth.farmId
         task.type = body.type!!
         task.title = body.title ?: TASK_LABELS.getValue(body.type!!)
         task.description = body.description
@@ -163,13 +163,13 @@ class TaskController(
         task.assigneeId = body.assigneeId
         tasks.saveAndFlush(task)
         val created = load(task.id)
-        realtime.emitToFarm(auth.farmId(), RealtimeEvent.TASK_UPDATED, created)
+        realtime.emitToFarm(auth.farmId, RealtimeEvent.TASK_UPDATED, created)
         val assignee = task.assigneeId
-        if (assignee != null && assignee != auth.userId()) {
+        if (assignee != null && assignee != auth.userId) {
             val where = created.parcel?.let { " on parcel " + it.name } ?: ""
             notifications.notify(
                 NotificationInput(
-                    auth.farmId(), listOf(assignee), null, "New task", created.task.title + where + ".",
+                    auth.farmId, listOf(assignee), null, "New task", created.task.title + where + ".",
                     mapOf("type" to "task", "id" to task.id.toString()),
                 ),
             )
@@ -181,12 +181,12 @@ class TaskController(
     @Access(AccessGroup.PLANNERS)
     @Operation(summary = "Update a task")
     fun update(auth: AuthContext, @PathVariable id: UUID, @Valid @RequestBody body: TaskUpdate): ResponseEntity<ApiResponse<TaskWithRefs>> {
-        val current = requireTask(auth.farmId(), id)
+        val current = requireTask(auth.farmId, id)
         if (body.parcelId.isPresent && body.parcelId.get() != null) {
-            access.requireParcel(auth.farmId(), body.parcelId.get())
+            access.requireParcel(auth.farmId, body.parcelId.get())
         }
         if (body.assigneeId.isPresent && body.assigneeId.get() != null) {
-            access.requireMember(auth.farmId(), body.assigneeId.get())
+            access.requireMember(auth.farmId, body.assigneeId.get())
         }
         val dueChanged = body.dueDate.isPresent && body.dueDate.get() != current.dueDate
         body.type.ifPresent { current.type = it }
@@ -201,7 +201,7 @@ class TaskController(
         }
         tasks.saveAndFlush(current)
         val updated = load(id)
-        realtime.emitToFarm(auth.farmId(), RealtimeEvent.TASK_UPDATED, updated)
+        realtime.emitToFarm(auth.farmId, RealtimeEvent.TASK_UPDATED, updated)
         return ApiResponse.ok(updated)
     }
 
@@ -209,15 +209,15 @@ class TaskController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Change the status. Operators can only change their own tasks.")
     fun status(auth: AuthContext, @PathVariable id: UUID, @Valid @RequestBody body: StatusRequest): ResponseEntity<ApiResponse<TaskWithRefs>> {
-        val current = requireTask(auth.farmId(), id)
-        if (auth.role() == Role.OPERATOR && auth.userId() != current.assigneeId) {
+        val current = requireTask(auth.farmId, id)
+        if (auth.role == Role.OPERATOR && auth.userId != current.assigneeId) {
             throw Errors.forbidden("You can only update tasks assigned to you.")
         }
         current.status = body.status!!
         current.completedAt = if (body.status == TaskStatus.DONE) Times.now() else null
         tasks.saveAndFlush(current)
         val updated = load(id)
-        realtime.emitToFarm(auth.farmId(), RealtimeEvent.TASK_UPDATED, updated)
+        realtime.emitToFarm(auth.farmId, RealtimeEvent.TASK_UPDATED, updated)
         return ApiResponse.ok(updated)
     }
 
@@ -225,9 +225,9 @@ class TaskController(
     @Access(AccessGroup.PLANNERS)
     @Operation(summary = "Delete a task")
     fun delete(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<Void> {
-        requireTask(auth.farmId(), id)
+        requireTask(auth.farmId, id)
         tasks.deleteById(id)
-        realtime.emitToFarm(auth.farmId(), RealtimeEvent.TASK_UPDATED, linkedMapOf("id" to id, "deleted" to true))
+        realtime.emitToFarm(auth.farmId, RealtimeEvent.TASK_UPDATED, linkedMapOf("id" to id, "deleted" to true))
         return ApiResponse.noContent()
     }
 

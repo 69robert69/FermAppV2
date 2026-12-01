@@ -36,7 +36,7 @@ class SoilController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Soil profile of the parcel")
     fun get(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<ObjectNode>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         val response = mapper.createObjectNode()
         response.put("parcelId", id.toString())
         response.setAll<ObjectNode>(SoilSection.of(profiles.findByParcelId(id).orElse(null), mapper))
@@ -47,7 +47,7 @@ class SoilController(
     @Access(AccessGroup.PLANNERS)
     @Operation(summary = "Query SoilGrids again")
     fun refresh(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<SoilProfileView?>> {
-        val parcel = access.requireParcel(auth.farmId(), id)
+        val parcel = access.requireParcel(auth.farmId, id)
         return ApiResponse.ok(SoilProfileView.of(soil.refresh(parcel.id, parcel.centerLat, parcel.centerLng)))
     }
 }

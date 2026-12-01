@@ -38,7 +38,7 @@ class ExpoPushClient(private val mapper: ObjectMapper, private val properties: A
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(messages)))
                 if (properties.hasExpoToken()) {
-                    request.header("Authorization", "Bearer " + properties.expoAccessToken())
+                    request.header("Authorization", "Bearer " + properties.expoAccessToken)
                 }
                 val response = client.send(request.build(), HttpResponse.BodyHandlers.ofString())
                 if (response.statusCode() !in 200..299) {

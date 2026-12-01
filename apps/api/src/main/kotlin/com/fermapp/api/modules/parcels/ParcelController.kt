@@ -47,14 +47,14 @@ class ParcelController(private val parcels: ParcelService) {
     ): ResponseEntity<ApiResponse<List<ParcelListItem>>> {
         // String.trim() semantics: control characters and spaces only.
         val trimmed = search?.trim { it <= ' ' }
-        return ApiResponse.ok(parcels.list(auth.farmId(), archived == "true", trimmed))
+        return ApiResponse.ok(parcels.list(auth.farmId, archived == "true", trimmed))
     }
 
     @PostMapping
     @Access(AccessGroup.MANAGERS)
     @Operation(summary = "Create a parcel and start the soil analysis")
     fun create(auth: AuthContext, @Valid @RequestBody body: ParcelDraft): ResponseEntity<ApiResponse<ParcelView>> =
-        ApiResponse.created(parcels.create(auth.farmId(), body))
+        ApiResponse.created(parcels.create(auth.farmId, body))
 
     @PostMapping(value = ["/import"], consumes = ["multipart/form-data"])
     @Access(AccessGroup.MANAGERS)
@@ -69,14 +69,14 @@ class ParcelController(private val parcels: ParcelService) {
         if (file == null || file.isEmpty) {
             throw Errors.badRequest("Attach the file in the \"file\" field.")
         }
-        return ApiResponse.created(parcels.importFile(auth.farmId(), format, dryRun == "true", file.bytes))
+        return ApiResponse.created(parcels.importFile(auth.farmId, format, dryRun == "true", file.bytes))
     }
 
     @GetMapping("/export")
     @Access(AccessGroup.ALL)
     @Operation(summary = "Export active parcels")
     fun export(auth: AuthContext, @RequestParam @Pattern(regexp = FORMATS) format: String): ResponseEntity<ByteArray> {
-        val file = parcels.export(auth.farmId(), format)
+        val file = parcels.export(auth.farmId, format)
         return ApiResponse.file(file.content, file.contentType, "parcels." + file.extension, false)
     }
 
@@ -84,31 +84,31 @@ class ParcelController(private val parcels: ParcelService) {
     @Access(AccessGroup.ALL)
     @Operation(summary = "Parcel details")
     fun detail(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<ParcelDetail>> =
-        ApiResponse.ok(parcels.detail(auth.farmId(), id))
+        ApiResponse.ok(parcels.detail(auth.farmId, id))
 
     @PatchMapping("/{id}")
     @Access(AccessGroup.MANAGERS)
     @Operation(summary = "Update the parcel data or outline")
     fun update(auth: AuthContext, @PathVariable id: UUID, @Valid @RequestBody body: ParcelUpdate): ResponseEntity<ApiResponse<ParcelView>> =
-        ApiResponse.ok(parcels.update(auth.farmId(), id, body))
+        ApiResponse.ok(parcels.update(auth.farmId, id, body))
 
     @PostMapping("/{id}/tillage")
     @Access(AccessGroup.MANAGERS)
     @Operation(summary = "Set the tillage technology of a year; the current one follows the history")
     fun tillage(auth: AuthContext, @PathVariable id: UUID, @Valid @RequestBody body: TillageRequest): ResponseEntity<ApiResponse<ParcelView>> =
-        ApiResponse.ok(parcels.setTillage(auth.farmId(), id, body.system!!, body.year))
+        ApiResponse.ok(parcels.setTillage(auth.farmId, id, body.system!!, body.year))
 
     @PostMapping("/{id}/archive")
     @Access(AccessGroup.MANAGERS)
     @Operation(summary = "Archive the parcel")
     fun archive(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<ParcelView>> =
-        ApiResponse.ok(parcels.setArchived(auth.farmId(), id, true))
+        ApiResponse.ok(parcels.setArchived(auth.farmId, id, true))
 
     @PostMapping("/{id}/restore")
     @Access(AccessGroup.MANAGERS)
     @Operation(summary = "Restore the parcel from the archive")
     fun restore(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<ParcelView>> =
-        ApiResponse.ok(parcels.setArchived(auth.farmId(), id, false))
+        ApiResponse.ok(parcels.setArchived(auth.farmId, id, false))
 
     private companion object {
         const val FORMATS = "geojson|kml|kmz|shp|lpis"

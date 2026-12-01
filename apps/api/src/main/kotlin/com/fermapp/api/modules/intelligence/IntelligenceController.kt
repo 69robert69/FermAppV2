@@ -121,13 +121,13 @@ class IntelligenceController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Today’s weather, 7- and 14-day forecast and spraying alerts")
     fun weather(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<ParcelWeather>> =
-        ApiResponse.ok(intelligence.parcelWeather(access.requireParcel(auth.farmId(), id)))
+        ApiResponse.ok(intelligence.parcelWeather(access.requireParcel(auth.farmId, id)))
 
     @GetMapping("/rotation-score")
     @Access(AccessGroup.ALL)
     @Operation(summary = "Rotation score and crop history")
     fun rotationScore(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<RotationScore>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         return ApiResponse.ok(intelligence.rotationScore(id, Times.now()))
     }
 
@@ -139,13 +139,13 @@ class IntelligenceController(
         @PathVariable id: UUID,
         @RequestParam(required = false) @Min(2000) @Max(2100) year: Int?,
     ): ResponseEntity<ApiResponse<EconomicsView>> =
-        ApiResponse.ok(intelligence.economicsFor(access.requireParcel(auth.farmId(), id), year))
+        ApiResponse.ok(intelligence.economicsFor(access.requireParcel(auth.farmId, id), year))
 
     @PostMapping("/incomes")
     @Access(AccessGroup.MANAGERS)
     @Operation(summary = "Record realized revenue")
     fun addIncome(auth: AuthContext, @PathVariable id: UUID, @Valid @RequestBody body: IncomeRequest): ResponseEntity<ApiResponse<IncomeView>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         val income = Income()
         income.parcelId = id
         income.year = body.year!!
@@ -153,7 +153,7 @@ class IntelligenceController(
         income.source = body.source
         income.date = body.date
         val saved = incomes.saveAndFlush(income)
-        parcelUpdated(auth.farmId(), id)
+        parcelUpdated(auth.farmId, id)
         return ApiResponse.created(IncomeView.of(incomes.findById(saved.id).orElse(saved)))
     }
 
@@ -161,7 +161,7 @@ class IntelligenceController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "NDVI, NDRE and vegetation status: now, 7 and 30 days ago")
     fun ndvi(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<NdviComparison>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         return ApiResponse.ok(
             IntelligenceService.ndviComparison(satellite.findByParcelIdOrderByDateDesc(id, PageRequest.of(0, 40)), Times.now()),
         )
@@ -171,7 +171,7 @@ class IntelligenceController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Parcel tasks and status summary")
     fun tasks(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<TaskPanel>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         return ApiResponse.ok(
             tx.execute {
                 val items = tasks.findForParcel(id, PageRequest.of(0, Int.MAX_VALUE))
@@ -191,7 +191,7 @@ class IntelligenceController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Field observations")
     fun listObservations(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<List<ObservationView>>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         return ApiResponse.ok(observations.findLatest(id, PageRequest.of(0, 100)).map { ObservationView.of(it) })
     }
 
@@ -203,16 +203,16 @@ class IntelligenceController(
         @PathVariable id: UUID,
         @Valid @RequestBody body: ObservationRequest,
     ): ResponseEntity<ApiResponse<ObservationView>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         val observation = Observation()
         observation.parcelId = id
-        observation.authorId = auth.userId()
+        observation.authorId = auth.userId
         observation.text = body.text!!
         observation.lat = body.lat
         observation.lng = body.lng
         val saved = observations.saveAndFlush(observation)
         val view = tx.execute { ObservationView.of(observations.findById(saved.id).orElseThrow()) }!!
-        parcelUpdated(auth.farmId(), id)
+        parcelUpdated(auth.farmId, id)
         return ApiResponse.created(view)
     }
 
@@ -220,7 +220,7 @@ class IntelligenceController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Parcel photo gallery")
     fun listPhotos(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<List<PhotoView>>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         return ApiResponse.ok(photos.findByParcelIdOrderByCreatedAtDesc(id, PageRequest.of(0, 200)).map { PhotoView.of(it) })
     }
 
@@ -234,7 +234,7 @@ class IntelligenceController(
         @RequestPart(name = "file", required = false) file: MultipartFile?,
         @RequestParam(name = "notes", required = false) @Size(max = 1000) notes: String?,
     ): ResponseEntity<ApiResponse<PhotoView>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         if (file == null || file.isEmpty) {
             throw Errors.badRequest("Attach the photo in the \"file\" field.")
         }
@@ -246,14 +246,14 @@ class IntelligenceController(
         val storageKey = storage.save("parcels/$id", type.extension, content)
         val photo = Photo()
         photo.parcelId = id
-        photo.authorId = auth.userId()
+        photo.authorId = auth.userId
         photo.storageKey = storageKey
         photo.contentType = type.contentType
         photo.sizeBytes = file.size.toInt()
         val trimmed = Text.trim(notes)
         photo.notes = if (trimmed.isNullOrEmpty()) null else trimmed
         val saved = photos.saveAndFlush(photo)
-        parcelUpdated(auth.farmId(), id)
+        parcelUpdated(auth.farmId, id)
         return ApiResponse.created(PhotoView.of(saved))
     }
 
@@ -264,7 +264,7 @@ class IntelligenceController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Photo content")
     fun photoFile(auth: AuthContext, @PathVariable id: UUID, @PathVariable photoId: UUID): ResponseEntity<ByteArray> {
-        val photo = requirePhoto(auth.farmId(), id, photoId)
+        val photo = requirePhoto(auth.farmId, id, photoId)
         val content = try {
             storage.load(photo.storageKey)
         } catch (error: IOException) {
@@ -279,14 +279,14 @@ class IntelligenceController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Delete a photo")
     fun deletePhoto(auth: AuthContext, @PathVariable id: UUID, @PathVariable photoId: UUID): ResponseEntity<Void> {
-        val photo = requirePhoto(auth.farmId(), id, photoId)
-        val mayDelete = auth.role() == Role.ADMIN || auth.role() == Role.FARM_MANAGER || photo.authorId == auth.userId()
+        val photo = requirePhoto(auth.farmId, id, photoId)
+        val mayDelete = auth.role == Role.ADMIN || auth.role == Role.FARM_MANAGER || photo.authorId == auth.userId
         if (!mayDelete) {
             throw Errors.forbidden("You can only delete your own photos.")
         }
         photos.delete(photo)
         storage.remove(photo.storageKey)
-        parcelUpdated(auth.farmId(), id)
+        parcelUpdated(auth.farmId, id)
         return ApiResponse.noContent()
     }
 
@@ -295,7 +295,7 @@ class IntelligenceController(
     @Operation(summary = "PDF report for the parcel")
     fun report(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ByteArray> {
         val data = intelligence.buildIntelligence(auth, id)
-        val farmName = farms.findById(auth.farmId()).orElseThrow { Errors.recordNotFound() }.name
+        val farmName = farms.findById(auth.farmId).orElseThrow { Errors.recordNotFound() }.name
         val rows = mutableListOf<Map<String, Any?>>()
         rows += row("Parcel", "Code", data.header.code)
         rows += row("Parcel", "Area (ha)", data.header.areaHa)

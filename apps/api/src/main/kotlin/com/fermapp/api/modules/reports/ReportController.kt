@@ -44,7 +44,7 @@ class ReportController(
         @RequestParam(required = false) from: Instant?,
         @RequestParam(required = false) to: Instant?,
     ): ResponseEntity<*> {
-        if (auth.role() == Role.OPERATOR && type in ReportService.FINANCIAL_REPORTS) {
+        if (auth.role == Role.OPERATOR && type in ReportService.FINANCIAL_REPORTS) {
             throw Errors.forbidden()
         }
         val target = year ?: Times.currentLocalYear()
@@ -53,11 +53,11 @@ class ReportController(
         if (start.isAfter(end)) {
             throw Errors.badRequest("The start date must be before the end date.")
         }
-        val report = reports.build(type, auth.farmId(), Range(start, end, target))
+        val report = reports.build(type, auth.farmId, Range(start, end, target))
         if (format == "json") {
             return ApiResponse.ok(report)
         }
-        val farmName = farms.findById(auth.farmId()).orElseThrow { Errors.recordNotFound() }.name
+        val farmName = farms.findById(auth.farmId).orElseThrow { Errors.recordNotFound() }.name
         val filename = "report-$type-$target"
         if (format == "pdf") {
             return ApiResponse.file(renderer.toPdf(report, farmName, orientation), "application/pdf", "$filename.pdf", false)

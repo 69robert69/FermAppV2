@@ -86,7 +86,7 @@ class TeamController(
     @Operation(summary = "List farm members")
     @Transactional(readOnly = true)
     fun list(auth: AuthContext): ResponseEntity<ApiResponse<List<Member>>> =
-        ApiResponse.ok(memberships.findTeam(auth.farmId()).map { Member.of(it) })
+        ApiResponse.ok(memberships.findTeam(auth.farmId).map { Member.of(it) })
 
     @PostMapping
     @Access(AccessGroup.ADMIN)
@@ -104,11 +104,11 @@ class TeamController(
             user.passwordHash = passwords.hash(body.password)
             users.save(user)
         }
-        if (memberships.findByFarmIdAndUserId(auth.farmId(), user.id).isPresent) {
+        if (memberships.findByFarmIdAndUserId(auth.farmId, user.id).isPresent) {
             throw Errors.conflict("The user is already part of the farm.")
         }
         val membership = FarmMembership()
-        membership.farmId = auth.farmId()
+        membership.farmId = auth.farmId
         membership.userId = user.id
         membership.role = body.role!!
         memberships.save(membership)
@@ -124,9 +124,9 @@ class TeamController(
         @PathVariable userId: UUID,
         @Valid @RequestBody body: ChangeRoleRequest,
     ): ResponseEntity<ApiResponse<Member>> {
-        val current = access.requireMember(auth.farmId(), userId)
+        val current = access.requireMember(auth.farmId, userId)
         if (current.role == Role.ADMIN && body.role != Role.ADMIN) {
-            assertAnotherAdmin(auth.farmId(), userId)
+            assertAnotherAdmin(auth.farmId, userId)
         }
         current.role = body.role!!
         memberships.save(current)
@@ -138,12 +138,12 @@ class TeamController(
     @Operation(summary = "Remove a member from the farm")
     @Transactional
     fun remove(auth: AuthContext, @PathVariable userId: UUID): ResponseEntity<Void> {
-        val current = access.requireMember(auth.farmId(), userId)
+        val current = access.requireMember(auth.farmId, userId)
         if (current.role == Role.ADMIN) {
-            assertAnotherAdmin(auth.farmId(), userId)
+            assertAnotherAdmin(auth.farmId, userId)
         }
         memberships.delete(current)
-        refreshTokens.revokeForUserAndFarm(userId, auth.farmId(), Times.now())
+        refreshTokens.revokeForUserAndFarm(userId, auth.farmId, Times.now())
         return ApiResponse.noContent()
     }
 }

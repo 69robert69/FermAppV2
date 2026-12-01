@@ -104,7 +104,7 @@ class IrrigationController(
         @RequestParam(required = false) parcelId: UUID?,
     ): ResponseEntity<ApiResponse<List<IrrigationView>>> {
         val spec = Specification<IrrigationRun> { root, _, cb ->
-            val predicates = mutableListOf<Predicate>(cb.equal(root.get<UUID>("farmId"), auth.farmId()))
+            val predicates = mutableListOf<Predicate>(cb.equal(root.get<UUID>("farmId"), auth.farmId))
             if (status != null) {
                 predicates += cb.equal(root.get<RunStatus>("status"), status)
             }
@@ -124,12 +124,12 @@ class IrrigationController(
     @Operation(summary = "Start an irrigation")
     fun start(auth: AuthContext, @Valid @RequestBody body: StartRequest): ResponseEntity<ApiResponse<IrrigationView>> {
         val parcelId = body.parcelId!!
-        access.requireActiveParcel(auth.farmId(), parcelId)
+        access.requireActiveParcel(auth.farmId, parcelId)
         if (runs.existsByParcelIdAndStatusIn(parcelId, WorkService.ACTIVE)) {
             throw Errors.conflict("The parcel already has an active irrigation.")
         }
         val run = IrrigationRun()
-        run.farmId = auth.farmId()
+        run.farmId = auth.farmId
         run.parcelId = parcelId
         run.systemType = body.systemType!!
         run.doseMm = body.doseMm
@@ -144,7 +144,7 @@ class IrrigationController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Irrigation details and progress")
     fun get(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<IrrigationView>> {
-        requireRun(auth.farmId(), id)
+        requireRun(auth.farmId, id)
         return ApiResponse.ok(service.publish(id))
     }
 
@@ -152,7 +152,7 @@ class IrrigationController(
     @Access(AccessGroup.FIELD)
     @Operation(summary = "Pause the irrigation")
     fun pause(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<IrrigationView>> {
-        requireRun(auth.farmId(), id)
+        requireRun(auth.farmId, id)
         if (runs.pause(id, Times.now()) == 0) {
             throw Errors.conflict("Only a running irrigation can be paused.")
         }
@@ -163,7 +163,7 @@ class IrrigationController(
     @Access(AccessGroup.FIELD)
     @Operation(summary = "Resume the irrigation")
     fun resume(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<IrrigationView>> {
-        val run = requireRun(auth.farmId(), id)
+        val run = requireRun(auth.farmId, id)
         val pausedAt = run.pausedAt
         if (run.status != RunStatus.PAUSED || pausedAt == null) {
             throw Errors.conflict("The irrigation is not paused.")
@@ -177,7 +177,7 @@ class IrrigationController(
     @Access(AccessGroup.FIELD)
     @Operation(summary = "Complete the irrigation")
     fun complete(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<IrrigationView>> {
-        requireRun(auth.farmId(), id)
+        requireRun(auth.farmId, id)
         if (service.complete(id, Times.now()) == null) {
             throw Errors.conflict("The irrigation has already ended.")
         }
@@ -188,7 +188,7 @@ class IrrigationController(
     @Access(AccessGroup.FIELD)
     @Operation(summary = "Cancel the irrigation")
     fun cancel(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<IrrigationView>> {
-        requireRun(auth.farmId(), id)
+        requireRun(auth.farmId, id)
         if (runs.cancel(id, Times.now(), WorkService.ACTIVE) == 0) {
             throw Errors.conflict("The irrigation has already ended.")
         }
@@ -203,7 +203,7 @@ class IrrigationController(
         @PathVariable id: UUID,
         @RequestParam(required = false) @Min(2000) @Max(2100) year: Int?,
     ): ResponseEntity<ApiResponse<WaterResponse>> {
-        val parcel = access.requireParcel(auth.farmId(), id)
+        val parcel = access.requireParcel(auth.farmId, id)
         val target = year ?: Times.currentLocalYear()
         val season = seasons.findByParcelIdAndYear(parcel.id, target).orElseThrow { Errors.notFound("The crop for $target") }
 

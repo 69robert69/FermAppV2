@@ -98,7 +98,7 @@ class MachineController(
     @Operation(summary = "List machines")
     @Transactional(readOnly = true)
     fun list(auth: AuthContext): ResponseEntity<ApiResponse<List<MachineWithOperator>>> =
-        ApiResponse.ok(machines.findActiveWithOperator(auth.farmId()).map { MachineWithOperator.of(it) })
+        ApiResponse.ok(machines.findActiveWithOperator(auth.farmId).map { MachineWithOperator.of(it) })
 
     @PostMapping
     @Access(AccessGroup.MANAGERS)
@@ -106,10 +106,10 @@ class MachineController(
     @Transactional
     fun create(auth: AuthContext, @Valid @RequestBody body: MachineCreate): ResponseEntity<ApiResponse<MachineWithOperator>> {
         if (body.operatorId != null) {
-            access.requireMember(auth.farmId(), body.operatorId)
+            access.requireMember(auth.farmId, body.operatorId)
         }
         val machine = Machine()
-        machine.farmId = auth.farmId()
+        machine.farmId = auth.farmId
         machine.name = body.name!!
         machine.type = body.type!!
         machine.brand = body.brand
@@ -138,9 +138,9 @@ class MachineController(
         @PathVariable id: UUID,
         @Valid @RequestBody body: MachineUpdate,
     ): ResponseEntity<ApiResponse<MachineWithOperator>> {
-        val machine = access.requireMachine(auth.farmId(), id)
+        val machine = access.requireMachine(auth.farmId, id)
         if (body.operatorId.isPresent && body.operatorId.get() != null) {
-            access.requireMember(auth.farmId(), body.operatorId.get())
+            access.requireMember(auth.farmId, body.operatorId.get())
         }
         body.name.ifPresent { machine.name = it }
         body.type.ifPresent { machine.type = it }
@@ -159,7 +159,7 @@ class MachineController(
     @Operation(summary = "Archive a machine")
     @Transactional
     fun archive(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<Void> {
-        val machine = access.requireMachine(auth.farmId(), id)
+        val machine = access.requireMachine(auth.farmId, id)
         machine.archivedAt = Times.now()
         machines.save(machine)
         return ApiResponse.noContent()

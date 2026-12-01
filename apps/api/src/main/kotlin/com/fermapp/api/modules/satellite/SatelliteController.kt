@@ -77,7 +77,7 @@ class SatelliteController(
         @PathVariable id: UUID,
         @RequestParam(defaultValue = "60") @Min(1) @Max(200) limit: Int,
     ): ResponseEntity<ApiResponse<HistoryResponse>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         val items = observations.findByParcelIdOrderByDateDesc(id, PageRequest.of(0, limit)).map { ObservationWithHealth.of(it) }
         return ApiResponse.ok(HistoryResponse(sentinel.isConfigured(), items))
     }
@@ -90,7 +90,7 @@ class SatelliteController(
         @PathVariable id: UUID,
         @Valid @RequestBody(required = false) body: RefreshRequest?,
     ): ResponseEntity<ApiResponse<RefreshResponse>> {
-        val parcel = access.requireParcel(auth.farmId(), id)
+        val parcel = access.requireParcel(auth.farmId, id)
         if (!sentinel.isConfigured()) {
             throw Errors.notConfigured("The satellite imagery service")
         }
@@ -126,7 +126,7 @@ class SatelliteController(
         @RequestParam @Pattern(regexp = ISO_DATE, message = ISO_DATE_MESSAGE) from: String,
         @RequestParam @Pattern(regexp = ISO_DATE, message = ISO_DATE_MESSAGE) to: String,
     ): ResponseEntity<ApiResponse<CompareResponse>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         val before = observations.findByParcelIdAndDate(id, LocalDate.parse(from)).orElse(null)
         val after = observations.findByParcelIdAndDate(id, LocalDate.parse(to)).orElse(null)
         if (before == null || after == null) {
@@ -151,7 +151,7 @@ class SatelliteController(
         @RequestParam @Pattern(regexp = ISO_DATE, message = ISO_DATE_MESSAGE) date: String,
         @RequestParam(defaultValue = "NDVI") @Pattern(regexp = "NDVI|NDRE") index: String,
     ): ResponseEntity<ByteArray> {
-        val parcel = access.requireParcel(auth.farmId(), id)
+        val parcel = access.requireParcel(auth.farmId, id)
         val image = sentinel.fetchIndexImage(parcel.geometry, date, index)
         return ApiResponse.file(image, "image/png", "$index-$date.png", true)
     }

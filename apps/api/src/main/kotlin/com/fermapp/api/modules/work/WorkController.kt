@@ -118,8 +118,8 @@ class WorkController(
     }
 
     private fun requireControllableWork(auth: AuthContext, id: UUID): WorkSession {
-        val work = works.findByIdAndFarmId(id, auth.farmId()).orElseThrow { Errors.notFound("Operation") }
-        if (auth.role() == Role.OPERATOR && work.operatorId != auth.userId()) {
+        val work = works.findByIdAndFarmId(id, auth.farmId).orElseThrow { Errors.notFound("Operation") }
+        if (auth.role == Role.OPERATOR && work.operatorId != auth.userId) {
             throw Errors.forbidden("You can only control your own operations.")
         }
         return work
@@ -135,7 +135,7 @@ class WorkController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Calculate capacity, duration and ETA")
     fun estimate(auth: AuthContext, @Valid @RequestBody body: EstimateRequest): ResponseEntity<ApiResponse<EstimateResponse>> {
-        val parcel = access.requireActiveParcel(auth.farmId(), body.parcelId!!)
+        val parcel = access.requireActiveParcel(auth.farmId, body.parcelId!!)
         val result = estimate(parcel.areaHa, body.workingWidthM!!, body.speedKmh!!, body.efficiencyPct!!)
         return ApiResponse.ok(EstimateResponse(parcel.areaHa, result.capacityHaH, result.durationHours, result.eta))
     }
@@ -151,7 +151,7 @@ class WorkController(
         @RequestParam(defaultValue = "50") @Min(1) @Max(200) limit: Int,
     ): ResponseEntity<ApiResponse<List<WorkView>>> {
         val spec = Specification<WorkSession> { root, _, cb ->
-            val predicates = mutableListOf<Predicate>(cb.equal(root.get<UUID>("farmId"), auth.farmId()))
+            val predicates = mutableListOf<Predicate>(cb.equal(root.get<UUID>("farmId"), auth.farmId))
             if (status != null) {
                 predicates += cb.equal(root.get<RunStatus>("status"), status)
             }
@@ -170,13 +170,13 @@ class WorkController(
     @Access(AccessGroup.FIELD)
     @Operation(summary = "Start an operation")
     fun start(auth: AuthContext, @Valid @RequestBody body: StartRequest): ResponseEntity<ApiResponse<WorkView>> {
-        val parcel = access.requireActiveParcel(auth.farmId(), body.parcelId!!)
+        val parcel = access.requireActiveParcel(auth.farmId, body.parcelId!!)
         if (body.machineId != null) {
-            access.requireMachine(auth.farmId(), body.machineId)
+            access.requireMachine(auth.farmId, body.machineId)
         }
         // Operators can only start operations in their own name.
-        val operatorId = if (auth.role() == Role.OPERATOR) auth.userId() else body.operatorId ?: auth.userId()
-        access.requireMember(auth.farmId(), operatorId)
+        val operatorId = if (auth.role == Role.OPERATOR) auth.userId else body.operatorId ?: auth.userId
+        access.requireMember(auth.farmId, operatorId)
         if (body.machineId != null && works.existsByMachineIdAndStatusIn(body.machineId, WorkService.ACTIVE)) {
             throw Errors.conflict("The machine is already used in an active operation.")
         }
@@ -185,7 +185,7 @@ class WorkController(
         val efficiency = body.efficiencyPct!!
         val estimate = estimate(parcel.areaHa, width, speed, efficiency)
         val work = WorkSession()
-        work.farmId = auth.farmId()
+        work.farmId = auth.farmId
         work.parcelId = parcel.id
         work.machineId = body.machineId
         work.operatorId = operatorId
@@ -206,7 +206,7 @@ class WorkController(
     @Operation(summary = "Details and progress of an operation")
     @Transactional(readOnly = true)
     fun get(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<WorkView>> {
-        val work = works.findByIdAndFarmId(id, auth.farmId()).orElseThrow { Errors.notFound("Operation") }
+        val work = works.findByIdAndFarmId(id, auth.farmId).orElseThrow { Errors.notFound("Operation") }
         return ApiResponse.ok(WorkView.of(work, Times.now()))
     }
 
@@ -237,7 +237,7 @@ class WorkController(
             "speedKmh" to location.speedKmh,
             "recordedAt" to location.recordedAt,
         )
-        realtime.emitToFarm(auth.farmId(), RealtimeEvent.MACHINE_LOCATION, payload)
+        realtime.emitToFarm(auth.farmId, RealtimeEvent.MACHINE_LOCATION, payload)
         return ApiResponse.noContent()
     }
 
@@ -245,7 +245,7 @@ class WorkController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Latest GPS position of the machine")
     fun lastLocation(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<LocationResponse?>> {
-        works.findByIdAndFarmId(id, auth.farmId()).orElseThrow { Errors.notFound("Operation") }
+        works.findByIdAndFarmId(id, auth.farmId).orElseThrow { Errors.notFound("Operation") }
         val latest = locations.findFirstByWorkSessionIdOrderByRecordedAtDesc(id).orElse(null)
         return ApiResponse.ok(latest?.let { LocationResponse.of(MachineLocationView.of(it)!!, id) })
     }

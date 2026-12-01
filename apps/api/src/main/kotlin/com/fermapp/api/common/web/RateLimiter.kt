@@ -34,7 +34,7 @@ class RateLimiter(private val properties: AppProperties, private val mapper: Obj
             if (current == null || current.resetAt <= now) Window(now + windowMs, AtomicInteger()) else current
         }!!
         val hits = window.hits.incrementAndGet()
-        val limit = policy.limit(properties.isTest())
+        val limit = policy.limit(properties.isTest)
         val resetSeconds = Math.max(0L, Math.ceil((window.resetAt - now) / 1000.0).toLong())
 
         response.setHeader("RateLimit-Policy", "$limit;w=${policy.window().toSeconds()}")

@@ -17,7 +17,7 @@ class FileStorage(properties: AppProperties) {
     @JvmRecord
     data class ImageType(val contentType: String, val extension: String)
 
-    private val root: Path = Path.of(properties.uploadDir()).toAbsolutePath().normalize()
+    private val root: Path = Path.of(properties.uploadDir).toAbsolutePath().normalize()
 
     private fun resolve(key: String): Path {
         val target = root.resolve(key).normalize()

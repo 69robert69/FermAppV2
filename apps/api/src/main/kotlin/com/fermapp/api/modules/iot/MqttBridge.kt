@@ -35,16 +35,16 @@ class MqttBridge(
             return
         }
         try {
-            val mqtt = MqttClient(toPahoUrl(properties.mqttUrl()), "fermapp-api-" + UUID.randomUUID(), MemoryPersistence())
+            val mqtt = MqttClient(toPahoUrl(properties.mqttUrl!!), "fermapp-api-" + UUID.randomUUID(), MemoryPersistence())
             client = mqtt
             val options = MqttConnectOptions()
             options.isAutomaticReconnect = true
             options.isCleanSession = true
-            if (!properties.mqttUsername().isNullOrBlank()) {
-                options.userName = properties.mqttUsername()
+            if (!properties.mqttUsername.isNullOrBlank()) {
+                options.userName = properties.mqttUsername
             }
-            if (!properties.mqttPassword().isNullOrBlank()) {
-                options.password = properties.mqttPassword().toCharArray()
+            if (!properties.mqttPassword.isNullOrBlank()) {
+                options.password = properties.mqttPassword.toCharArray()
             }
             mqtt.setCallback(
                 object : MqttCallbackExtended {

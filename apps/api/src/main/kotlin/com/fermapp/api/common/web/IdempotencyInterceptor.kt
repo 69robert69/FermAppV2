@@ -32,7 +32,7 @@ class IdempotencyInterceptor(
             return true
         }
         val route = request.method + " " + request.requestURI
-        when (val outcome = idempotency.reserve(auth.userId(), key, route)) {
+        when (val outcome = idempotency.reserve(auth.userId, key, route)) {
             is IdempotencyService.Reserved -> {
                 request.setAttribute(RESERVATION_ATTRIBUTE, outcome.reservationId)
                 return true

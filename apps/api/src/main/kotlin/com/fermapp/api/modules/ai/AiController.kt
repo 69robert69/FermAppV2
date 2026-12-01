@@ -76,18 +76,18 @@ class AiController(
     fun chat(auth: AuthContext, @Valid @RequestBody body: ChatRequest): ResponseEntity<ApiResponse<ChatResponse>> {
         val question = body.message!!
         if (body.parcelId != null) {
-            access.requireParcel(auth.farmId(), body.parcelId)
+            access.requireParcel(auth.farmId, body.parcelId)
         }
         val existing = body.conversationId?.let {
-            conversations.findByIdAndFarmIdAndUserId(it, auth.farmId(), auth.userId()).orElse(null)
+            conversations.findByIdAndFarmIdAndUserId(it, auth.farmId, auth.userId).orElse(null)
         }
         if (body.conversationId != null && existing == null) {
             throw Errors.notFound("Conversation")
         }
         val conversation = existing ?: conversations.saveAndFlush(
             AiConversation().apply {
-                farmId = auth.farmId()
-                userId = auth.userId()
+                farmId = auth.farmId
+                userId = auth.userId
                 parcelId = body.parcelId
                 title = Text.slice(question, 80)!!
             },
@@ -97,7 +97,7 @@ class AiController(
 
         val loaded = Concurrency.both<List<AiMessage>, ParcelContext?>(
             { messages.findByConversationIdOrderByCreatedAtDesc(conversationId, PageRequest.of(0, HISTORY_MESSAGES)) },
-            { parcelId?.let { contexts.build(auth.farmId(), it) } },
+            { parcelId?.let { contexts.build(auth.farmId, it) } },
         )
         val recent = loaded.first.reversed()
         val context = loaded.second
@@ -139,7 +139,7 @@ class AiController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "The user’s conversations")
     fun list(auth: AuthContext): ResponseEntity<ApiResponse<List<ConversationView>>> = ApiResponse.ok(
-        conversations.findByFarmIdAndUserIdOrderByUpdatedAtDesc(auth.farmId(), auth.userId(), PageRequest.of(0, 50))
+        conversations.findByFarmIdAndUserIdOrderByUpdatedAtDesc(auth.farmId, auth.userId, PageRequest.of(0, 50))
             .map { ConversationView.of(it) },
     )
 
@@ -147,7 +147,7 @@ class AiController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Messages of a conversation")
     fun get(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<ConversationWithMessages>> {
-        val conversation = conversations.findByIdAndFarmIdAndUserId(id, auth.farmId(), auth.userId())
+        val conversation = conversations.findByIdAndFarmIdAndUserId(id, auth.farmId, auth.userId)
             .orElseThrow { Errors.notFound("Conversation") }
         return ApiResponse.ok(
             ConversationWithMessages(
