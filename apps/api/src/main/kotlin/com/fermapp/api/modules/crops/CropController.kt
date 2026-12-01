@@ -157,7 +157,7 @@ class CropController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Crop history for the last 10 years")
     fun history(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<List<CropSeasonView>>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         return ApiResponse.ok(
             seasons.findByParcelIdAndYearGreaterThanEqualOrderByYearDesc(id, Times.currentLocalYear() - 10).map { CropSeasonView.of(it) },
         )
@@ -167,7 +167,7 @@ class CropController(
     @Access(AccessGroup.PLANNERS)
     @Operation(summary = "Add a crop to the parcel history")
     fun addSeason(auth: AuthContext, @PathVariable id: UUID, @Valid @RequestBody body: SeasonCreate): ResponseEntity<ApiResponse<CropSeasonView>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         val season = CropSeason()
         season.parcelId = id
         season.crop = body.crop!!
@@ -182,7 +182,7 @@ class CropController(
         season.actualPricePerT = decimal(body.actualPricePerT)
         season.notes = body.notes
         val saved = seasons.saveAndFlush(season)
-        plans.regeneratePlanSafely(auth.farmId(), id, saved.year, false)
+        plans.regeneratePlanSafely(auth.farmId, id, saved.year, false)
         return ApiResponse.created(CropSeasonView.of(seasons.findById(saved.id).orElseThrow { Errors.recordNotFound() }))
     }
 
@@ -190,7 +190,7 @@ class CropController(
     @Access(AccessGroup.PLANNERS)
     @Operation(summary = "Update a crop record")
     fun updateSeason(auth: AuthContext, @PathVariable id: UUID, @Valid @RequestBody body: SeasonUpdate): ResponseEntity<ApiResponse<CropSeasonView>> {
-        val before = requireSeason(auth.farmId(), id)
+        val before = requireSeason(auth.farmId, id)
         val beforeCrop = before.crop
         val beforeYear = before.year
         val beforeSowing = before.sowingDate
@@ -216,9 +216,9 @@ class CropController(
             return ApiResponse.ok(CropSeasonView.of(season))
         }
         if (season.year != beforeYear) {
-            plans.removePlan(auth.farmId(), season.parcelId, beforeYear)
+            plans.removePlan(auth.farmId, season.parcelId, beforeYear)
         }
-        plans.regeneratePlanSafely(auth.farmId(), season.parcelId, season.year, season.crop != beforeCrop)
+        plans.regeneratePlanSafely(auth.farmId, season.parcelId, season.year, season.crop != beforeCrop)
         return ApiResponse.ok(CropSeasonView.of(seasons.findById(id).orElseThrow { Errors.recordNotFound() }))
     }
 
@@ -226,9 +226,9 @@ class CropController(
     @Access(AccessGroup.PLANNERS)
     @Operation(summary = "Delete a crop record")
     fun deleteSeason(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<Void> {
-        val season = requireSeason(auth.farmId(), id)
+        val season = requireSeason(auth.farmId, id)
         seasons.deleteById(id)
-        plans.removePlan(auth.farmId(), season.parcelId, season.year)
+        plans.removePlan(auth.farmId, season.parcelId, season.year)
         return ApiResponse.noContent()
     }
 
@@ -236,7 +236,7 @@ class CropController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Evaluate the proposed crop")
     fun evaluate(auth: AuthContext, @PathVariable id: UUID, @Valid @RequestBody body: EvaluateRequest): ResponseEntity<ApiResponse<RotationResult>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         return ApiResponse.ok(Rotation.evaluateRotation(body.crop!!, body.year!!, parcelHistory(id)))
     }
 
@@ -248,7 +248,7 @@ class CropController(
         @PathVariable id: UUID,
         @RequestParam(required = false) @Min(1990) @Max(2100) year: Int?,
     ): ResponseEntity<ApiResponse<List<RotationResult>>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         val target = year ?: (Times.currentLocalYear() + 1)
         return ApiResponse.ok(Rotation.rankRotationOptions(target, parcelHistory(id), Crops.CROP_CODES))
     }
@@ -261,7 +261,7 @@ class CropController(
         @PathVariable id: UUID,
         @RequestParam(required = false) @Min(1990) @Max(2100) year: Int?,
     ): ResponseEntity<ApiResponse<RecommendationsResponse>> {
-        val parcel = access.requireParcel(auth.farmId(), id)
+        val parcel = access.requireParcel(auth.farmId, id)
         val data = Concurrency.both<SoilProfile?, ClimateNormals?>(
             { soilProfiles.findByParcelId(parcel.id).orElse(null) },
             {
@@ -320,7 +320,7 @@ class CropController(
         @PathVariable id: UUID,
         @RequestParam(defaultValue = "5") @Min(1) @Max(MAX_CLIMATE_YEARS) years: Int,
     ): ResponseEntity<ApiResponse<ClimateResponse>> {
-        val parcel = access.requireParcel(auth.farmId(), id)
+        val parcel = access.requireParcel(auth.farmId, id)
         val lastYear = Times.utcYear(Instant.now()) - 1
         val days = nasa.getPowerDaily(parcel.centerLat, parcel.centerLng, "${lastYear - years + 1}-01-01", "$lastYear-12-31")
         return ApiResponse.ok(ClimateResponse("NASA POWER", NasaPowerClient.summarizeClimateYears(days)))
@@ -334,7 +334,7 @@ class CropController(
         @PathVariable id: UUID,
         @RequestParam(required = false) @Min(1990) @Max(2100) year: Int?,
     ): ResponseEntity<ApiResponse<DevelopmentResponse>> {
-        val parcel = access.requireParcel(auth.farmId(), id)
+        val parcel = access.requireParcel(auth.farmId, id)
         val target = year ?: Times.currentLocalYear()
         val season = seasons.findByParcelIdAndYear(parcel.id, target).orElseThrow { Errors.notFound("The crop for $target") }
         val sowing = season.sowingDate ?: throw Errors.badRequest("Fill in the sowing date to estimate crop development.")

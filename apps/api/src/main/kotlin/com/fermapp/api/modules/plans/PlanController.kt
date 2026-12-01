@@ -124,7 +124,7 @@ class PlanController(
         lastCropName: String?,
         plannedCrop: CropCode,
     ): ParcelPlanData {
-        val existing = parcelId?.let { access.requireActiveParcel(auth.farmId(), it) }
+        val existing = parcelId?.let { access.requireActiveParcel(auth.farmId, it) }
         val metrics = if (existing != null) null else Geo.computeGeoMetrics(geometry!!.toPolygon())
         val lat = existing?.centerLat ?: metrics!!.center.lat
         val lng = existing?.centerLng ?: metrics!!.center.lng
@@ -149,7 +149,7 @@ class PlanController(
     @Operation(summary = "Analyse the parcel and generate the plan without saving anything")
     fun analyze(auth: AuthContext, @Valid @RequestBody body: AnalyzeRequest): ResponseEntity<ApiResponse<JsonNode?>> {
         val plan = buildPlanFor(auth, body.parcelId, body.name, body.geometry, body.lastCrop!!, body.lastCropName, body.plannedCrop!!)
-        return ApiResponse.ok(PlanService.planForRole(planService.toJson(plan), auth.role()))
+        return ApiResponse.ok(PlanService.planForRole(planService.toJson(plan), auth.role))
     }
 
     @PostMapping("/wizard/complete")
@@ -157,7 +157,7 @@ class PlanController(
     @Operation(summary = "Save the parcel, crops, technology plan and tasks")
     fun complete(auth: AuthContext, @Valid @RequestBody body: CompleteRequest): ResponseEntity<ApiResponse<CompleteResponse>> {
         val draft = body.draft
-        if (draft != null && auth.role() == Role.AGRONOMIST) {
+        if (draft != null && auth.role == Role.AGRONOMIST) {
             throw Errors.forbidden("Only managers can create new parcels.")
         }
         val lastCrop = body.lastCrop!!
@@ -171,7 +171,7 @@ class PlanController(
             var target: Parcel = if (body.parcelId != null) {
                 parcels.findById(body.parcelId).orElseThrow { Errors.recordNotFound() }
             } else {
-                parcelService.newParcel(auth.farmId(), draft!!)
+                parcelService.newParcel(auth.farmId, draft!!)
             }
             target.lastCrop = lastCrop
             target = parcels.saveAndFlush(target)
@@ -190,25 +190,25 @@ class PlanController(
             planned.expectedHarvestDate = Instant.parse(plan.harvestDate)
             planned.expectedYieldTHa = plan.report.expectedYieldTHa
             seasons.saveAndFlush(planned)
-            planService.savePlan(auth.farmId(), target.id, plan, "WIZARD")
+            planService.savePlan(auth.farmId, target.id, plan, "WIZARD")
             target
         }!!
 
         if (draft != null) {
             soil.loadInBackground(parcel)
         }
-        planService.announcePlan(auth.farmId(), parcel.id)
+        planService.announcePlan(auth.farmId, parcel.id)
         val fresh = parcels.findById(parcel.id).orElseThrow()
-        return ApiResponse.created(CompleteResponse(ParcelView.of(fresh), PlanService.planForRole(planService.toJson(plan), auth.role())))
+        return ApiResponse.created(CompleteResponse(ParcelView.of(fresh), PlanService.planForRole(planService.toJson(plan), auth.role)))
     }
 
     @GetMapping("/{id}/plan")
     @Access(AccessGroup.ALL)
     @Operation(summary = "The active plan and saved reports of the parcel")
     fun plan(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<PlanHistory>> {
-        access.requireParcel(auth.farmId(), id)
+        access.requireParcel(auth.farmId, id)
         val history = plans.findByParcelIdOrderByCreatedAtDesc(id, PageRequest.of(0, 20)).map { item ->
-            PlanVersion(item.id, item.year, item.crop, item.active, item.trigger, item.createdAt, PlanService.planForRole(item.data, auth.role()))
+            PlanVersion(item.id, item.year, item.crop, item.active, item.trigger, item.createdAt, PlanService.planForRole(item.data, auth.role))
         }
         return ApiResponse.ok(PlanHistory(history.firstOrNull { it.active }, history))
     }

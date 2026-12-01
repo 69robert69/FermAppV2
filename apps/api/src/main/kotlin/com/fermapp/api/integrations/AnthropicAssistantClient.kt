@@ -28,8 +28,8 @@ class AnthropicAssistantClient(properties: AppProperties) {
     data class Turn(val fromUser: Boolean, val content: String)
 
     private val client: AnthropicClient? =
-        if (properties.hasAnthropic()) AnthropicOkHttpClient.builder().apiKey(properties.anthropicApiKey()).build() else null
-    private val model: String = properties.anthropicModel()
+        if (properties.hasAnthropic()) AnthropicOkHttpClient.builder().apiKey(properties.anthropicApiKey).build() else null
+    private val model: String = properties.anthropicModel!!
 
     fun isConfigured(): Boolean = client != null
 

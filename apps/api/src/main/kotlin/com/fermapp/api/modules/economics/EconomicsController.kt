@@ -169,19 +169,19 @@ class EconomicsController(
     @GetMapping("/settings")
     @Access(AccessGroup.PLANNERS)
     @Operation(summary = "Fuel price, labour rates and machine ownership costs")
-    fun settings(auth: AuthContext): ResponseEntity<ApiResponse<EconomicSettings>> = ApiResponse.ok(economics.loadSettings(auth.farmId()))
+    fun settings(auth: AuthContext): ResponseEntity<ApiResponse<EconomicSettings>> = ApiResponse.ok(economics.loadSettings(auth.farmId))
 
     @PostMapping("/settings")
     @Access(AccessGroup.MANAGERS)
     @Operation(summary = "Save the economic settings of the farm")
     fun saveSettings(auth: AuthContext, @Valid @RequestBody body: SettingsInput): ResponseEntity<ApiResponse<EconomicSettings>> =
-        ApiResponse.ok(economics.saveSettings(auth.farmId(), Economics.parseSettings(mapper.valueToTree(body))))
+        ApiResponse.ok(economics.saveSettings(auth.farmId, Economics.parseSettings(mapper.valueToTree(body))))
 
     @GetMapping("/sheets")
     @Access(AccessGroup.PLANNERS)
     @Operation(summary = "The economic sheets of every parcel in a season")
     fun sheets(auth: AuthContext, @RequestParam @Min(2000) @Max(2100) year: Int): ResponseEntity<ApiResponse<List<SheetResponse>>> =
-        ApiResponse.ok(economics.loadSheets(auth.farmId(), year).map { (parcelId, sheet) -> SheetResponse(parcelId, year, sheet) })
+        ApiResponse.ok(economics.loadSheets(auth.farmId, year).map { (parcelId, sheet) -> SheetResponse(parcelId, year, sheet) })
 
     @GetMapping("/sheets/{parcelId}/{year}")
     @Access(AccessGroup.PLANNERS)
@@ -191,8 +191,8 @@ class EconomicsController(
         @PathVariable parcelId: UUID,
         @PathVariable @Min(2000) @Max(2100) year: Int,
     ): ResponseEntity<ApiResponse<SheetResponse>> {
-        access.requireParcel(auth.farmId(), parcelId)
-        return ApiResponse.ok(SheetResponse(parcelId, year, economics.loadSheet(auth.farmId(), parcelId, year)))
+        access.requireParcel(auth.farmId, parcelId)
+        return ApiResponse.ok(SheetResponse(parcelId, year, economics.loadSheet(auth.farmId, parcelId, year)))
     }
 
     @PostMapping("/sheets/{parcelId}/{year}")
@@ -204,8 +204,8 @@ class EconomicsController(
         @PathVariable @Min(2000) @Max(2100) year: Int,
         @Valid @RequestBody body: SheetInput,
     ): ResponseEntity<ApiResponse<SheetResponse>> {
-        access.requireParcel(auth.farmId(), parcelId)
-        val sheet = economics.saveSheet(auth.farmId(), parcelId, year, Economics.parseSheet(mapper.valueToTree(body)))
+        access.requireParcel(auth.farmId, parcelId)
+        val sheet = economics.saveSheet(auth.farmId, parcelId, year, Economics.parseSheet(mapper.valueToTree(body)))
         return ApiResponse.ok(SheetResponse(parcelId, year, sheet))
     }
 
@@ -213,7 +213,7 @@ class EconomicsController(
     @Access(AccessGroup.PLANNERS)
     @Operation(summary = "Real cost per hectare and profit of every parcel, by crop and by technology")
     fun farm(auth: AuthContext, @RequestParam @Min(2000) @Max(2100) year: Int): ResponseEntity<ApiResponse<FarmEconomicsResult>> =
-        ApiResponse.ok(economics.farmEconomics(auth.farmId(), year, null))
+        ApiResponse.ok(economics.farmEconomics(auth.farmId, year, null))
 
     private companion object {
         const val MONEY_MAX = "100000000"

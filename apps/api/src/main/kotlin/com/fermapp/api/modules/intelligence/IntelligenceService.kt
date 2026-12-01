@@ -308,7 +308,7 @@ class IntelligenceService(
     // ------------------------------------------------------------------ the whole panel
 
     fun buildIntelligence(auth: AuthContext, parcelId: UUID): IntelligenceData {
-        val parcel = access.requireParcel(auth.farmId(), parcelId)
+        val parcel = access.requireParcel(auth.farmId, parcelId)
         val now = Times.now()
         val year = Times.localYear(now)
 
@@ -396,13 +396,13 @@ class IntelligenceService(
                 irrigationViews,
                 workViews,
                 nextAction,
-                activePlan?.let { PlanPanel(it.id, it.year, it.createdAt, PlanService.planForRole(planData, auth.role())) },
+                activePlan?.let { PlanPanel(it.id, it.year, it.createdAt, PlanService.planForRole(planData, auth.role)) },
                 planList.map { PlanHistoryItem(it.id, it.year, Crops.name(it.crop), it.trigger, it.active, it.createdAt) },
                 TaskPanel(TaskSummary(todo, inProgress, done), taskList.map { TaskWithAssignee.of(it) }),
                 weather,
                 SoilSection.of(soilProfiles.findByParcelId(parcelId).orElse(null), mapper),
                 // Financial data is not sent to operators.
-                if (auth.role() == Role.OPERATOR) null else economicsFor(parcel, year),
+                if (auth.role == Role.OPERATOR) null else economicsFor(parcel, year),
                 ndviComparison(observationsList, now),
                 photos.findByParcelIdOrderByCreatedAtDesc(parcelId, PageRequest.of(0, 12)).map { PhotoView.of(it) },
                 observations.findLatest(parcelId, PageRequest.of(0, 10)).map { ObservationView.of(it) },

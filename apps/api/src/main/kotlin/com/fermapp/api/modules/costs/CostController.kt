@@ -121,7 +121,7 @@ class CostController(
         @RequestParam(required = false) @Min(2000) @Max(2100) year: Int?,
     ): ResponseEntity<ApiResponse<List<CostView>>> {
         val spec = Specification<CostEntry> { root, _, cb ->
-            val predicates = mutableListOf<Predicate>(cb.equal(root.get<UUID>("farmId"), auth.farmId()))
+            val predicates = mutableListOf<Predicate>(cb.equal(root.get<UUID>("farmId"), auth.farmId))
             if (parcelId != null) {
                 predicates += cb.equal(root.get<UUID>("parcelId"), parcelId)
             }
@@ -139,9 +139,9 @@ class CostController(
     @Access(AccessGroup.MANAGERS)
     @Operation(summary = "Add a cost")
     fun create(auth: AuthContext, @Valid @RequestBody body: CostCreate): ResponseEntity<ApiResponse<CostView>> {
-        access.requireParcel(auth.farmId(), body.parcelId!!)
+        access.requireParcel(auth.farmId, body.parcelId!!)
         val cost = CostEntry()
-        cost.farmId = auth.farmId()
+        cost.farmId = auth.farmId
         cost.parcelId = body.parcelId
         cost.year = body.year!!
         cost.category = body.category!!
@@ -157,7 +157,7 @@ class CostController(
     @Access(AccessGroup.MANAGERS)
     @Operation(summary = "Update a cost")
     fun update(auth: AuthContext, @PathVariable id: UUID, @Valid @RequestBody body: CostUpdate): ResponseEntity<ApiResponse<CostView>> {
-        val cost = requireCost(auth.farmId(), id)
+        val cost = requireCost(auth.farmId, id)
         body.year.ifPresent { cost.year = it }
         body.category.ifPresent { cost.category = it }
         body.amount.ifPresent { cost.amount = BigDecimal.valueOf(it) }
@@ -171,7 +171,7 @@ class CostController(
     @Access(AccessGroup.MANAGERS)
     @Operation(summary = "Delete a cost")
     fun delete(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<Void> {
-        requireCost(auth.farmId(), id)
+        requireCost(auth.farmId, id)
         costs.deleteById(id)
         return ApiResponse.noContent()
     }
@@ -184,7 +184,7 @@ class CostController(
         @PathVariable id: UUID,
         @RequestParam(required = false) @Min(2000) @Max(2100) year: Int?,
     ): ResponseEntity<ApiResponse<CostSummaryResponse>> {
-        val parcel = access.requireParcel(auth.farmId(), id)
+        val parcel = access.requireParcel(auth.farmId, id)
         val target = year ?: Times.currentLocalYear()
         val entries = costs.findByParcelIdAndYear(parcel.id, target)
         val season = seasons.findByParcelIdAndYear(parcel.id, target).orElse(null)

@@ -49,7 +49,7 @@ class AuthService(
         if (users.existsByEmail(body.email!!)) {
             throw Errors.conflict("An account with this email address already exists.")
         }
-        val hash = passwords.hash(body.password)
+        val hash = passwords.hash(body.password!!)
         val farm = Farm()
         farm.name = body.farmName!!
         farm.county = body.county
@@ -74,7 +74,7 @@ class AuthService(
     @Transactional
     fun login(body: LoginRequest): LoginResponse {
         val found = users.findByEmail(body.email!!).orElse(null)
-        val valid = passwords.matches(body.password, found?.passwordHash)
+        val valid = passwords.matches(body.password!!, found?.passwordHash)
         if (found == null || !valid) {
             throw Errors.unauthorized("Incorrect email or password.")
         }
@@ -110,19 +110,19 @@ class AuthService(
 
     fun logout(auth: AuthContext, refreshToken: String) {
         refreshTokens.findByTokenHash(TokenHashing.sha256(refreshToken))
-            .filter { it.userId == auth.userId() }
+            .filter { it.userId == auth.userId }
             .ifPresent { refreshTokens.revokeFamily(it.familyId, Times.now()) }
     }
 
     @Transactional(readOnly = true)
     fun me(auth: AuthContext): MeResponse {
-        val user = users.findById(auth.userId()).orElseThrow { Errors.recordNotFound() }
-        return MeResponse(PublicUser.of(user), auth.role(), auth.farmId(), farmsOf(memberships.findWithFarmByUser(user.id)))
+        val user = users.findById(auth.userId).orElseThrow { Errors.recordNotFound() }
+        return MeResponse(PublicUser.of(user), auth.role, auth.farmId, farmsOf(memberships.findWithFarmByUser(user.id)))
     }
 
     fun switchFarm(auth: AuthContext, farmId: UUID): SwitchFarmResponse {
-        val membership = access.requireMember(farmId, auth.userId())
-        val session = sessions.issueSession(AuthContext(auth.userId(), farmId, membership.role))
+        val membership = access.requireMember(farmId, auth.userId)
+        val session = sessions.issueSession(AuthContext(auth.userId, farmId, membership.role))
         return SwitchFarmResponse(farmId, membership.role, session)
     }
 
@@ -130,7 +130,7 @@ class AuthService(
     fun registerPushToken(auth: AuthContext, body: PushTokenRequest) {
         val device = pushDevices.findByToken(body.token!!).orElseGet { PushDevice() }
         device.token = body.token!!
-        device.userId = auth.userId()
+        device.userId = auth.userId
         device.platform = body.platform
         pushDevices.save(device)
     }

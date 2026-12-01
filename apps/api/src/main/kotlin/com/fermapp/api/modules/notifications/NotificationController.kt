@@ -34,7 +34,7 @@ class NotificationController(private val notifications: NotificationRepository) 
         auth: AuthContext,
         @RequestParam(defaultValue = "50") @Min(1) @Max(100) limit: Int,
     ): ResponseEntity<ApiResponse<List<NotificationView>>> = ApiResponse.ok(
-        notifications.findByUserIdAndFarmIdOrderByCreatedAtDesc(auth.userId(), auth.farmId(), PageRequest.of(0, limit))
+        notifications.findByUserIdAndFarmIdOrderByCreatedAtDesc(auth.userId, auth.farmId, PageRequest.of(0, limit))
             .map { NotificationView.of(it) },
     )
 
@@ -42,7 +42,7 @@ class NotificationController(private val notifications: NotificationRepository) 
     @Access(AccessGroup.ALL)
     @Operation(summary = "Mark the notification as read")
     fun read(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<Void> {
-        notifications.markRead(id, auth.userId(), Times.now())
+        notifications.markRead(id, auth.userId, Times.now())
         return ApiResponse.noContent()
     }
 }

@@ -80,13 +80,13 @@ class IotService(
         val batch = mutableListOf<Array<Any?>>()
         for (reading in telemetry.readings.orEmpty()) {
             val recordedAt = reading.recordedAt ?: now
-            val row = linkedMapOf<String, Any?>("deviceId" to device.id(), "metric" to reading.metric, "value" to reading.value)
+            val row = linkedMapOf<String, Any?>("deviceId" to device.id, "metric" to reading.metric, "value" to reading.value)
             if (reading.unit != null) {
                 row["unit"] = reading.unit
             }
             row["recordedAt"] = recordedAt
             rows += row
-            batch += arrayOf(device.id(), reading.metric, reading.value, reading.unit, Timestamp.from(recordedAt))
+            batch += arrayOf(device.id, reading.metric, reading.value, reading.unit, Timestamp.from(recordedAt))
         }
         val results = jdbc.batchUpdate(
             "INSERT INTO \"IotReading\" (\"deviceId\", \"metric\", \"value\", \"unit\", \"recordedAt\") VALUES (?, ?, ?, ?, ?) " +
@@ -94,8 +94,8 @@ class IotService(
             batch,
         )
         val count = results.sumOf { Math.max(0, it) }
-        devices.markSeen(device.id(), now)
-        realtime.emitToFarm(device.farmId(), RealtimeEvent.IOT_READING, linkedMapOf("deviceId" to device.id(), "readings" to rows))
+        devices.markSeen(device.id, now)
+        realtime.emitToFarm(device.farmId, RealtimeEvent.IOT_READING, linkedMapOf("deviceId" to device.id, "readings" to rows))
         return count
     }
 

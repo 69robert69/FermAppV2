@@ -32,11 +32,11 @@ class SentinelClient(
         }
         return cache.cached("sentinel:token", 240, String::class.java) {
             val form = "grant_type=client_credentials" +
-                "&client_id=" + URLEncoder.encode(properties.sentinelClientId(), StandardCharsets.UTF_8) +
-                "&client_secret=" + URLEncoder.encode(properties.sentinelClientSecret(), StandardCharsets.UTF_8)
+                "&client_id=" + URLEncoder.encode(properties.sentinelClientId, StandardCharsets.UTF_8) +
+                "&client_secret=" + URLEncoder.encode(properties.sentinelClientSecret, StandardCharsets.UTF_8)
             val data = http.fetchJson(
                 UpstreamRequest.post(
-                    SERVICE, properties.sentinelTokenUrl(), mapOf("Content-Type" to "application/x-www-form-urlencoded"), form,
+                    SERVICE, properties.sentinelTokenUrl!!, mapOf("Content-Type" to "application/x-www-form-urlencoded"), form,
                 ),
             )
             data.path("access_token").asText()
@@ -64,7 +64,7 @@ class SentinelClient(
         )
         val response = http.fetchJson(
             UpstreamRequest(
-                SERVICE, "POST", properties.sentinelApiUrl() + "/api/v1/statistics",
+                SERVICE, "POST", properties.sentinelApiUrl + "/api/v1/statistics",
                 mapOf("Authorization" to "Bearer $token", "Content-Type" to "application/json"), json(body),
                 Duration.ofSeconds(60), 2,
             ),
@@ -93,7 +93,7 @@ class SentinelClient(
         )
         return http.fetchBytes(
             UpstreamRequest(
-                SERVICE, "POST", properties.sentinelApiUrl() + "/api/v1/process",
+                SERVICE, "POST", properties.sentinelApiUrl + "/api/v1/process",
                 mapOf("Authorization" to "Bearer $token", "Content-Type" to "application/json", "Accept" to "image/png"),
                 json(body), Duration.ofSeconds(60), 2,
             ),

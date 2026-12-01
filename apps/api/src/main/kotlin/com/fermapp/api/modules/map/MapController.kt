@@ -72,7 +72,7 @@ class MapController(
     fun overview(auth: AuthContext): ResponseEntity<ApiResponse<List<MapParcel>>> {
         val now = Times.now()
         val year = Times.localYear(now)
-        val active = parcels.findByFarmIdAndArchivedAtIsNull(auth.farmId())
+        val active = parcels.findByFarmIdAndArchivedAtIsNull(auth.farmId)
         val ids = active.map { it.id }
         if (ids.isEmpty()) {
             return ApiResponse.ok(listOf())
@@ -84,10 +84,10 @@ class MapController(
         satellite.findLatestFor(ids).forEach { latest.putIfAbsent(it.parcelId, it) }
         val planByParcel = HashMap<UUID, ParcelPlan>()
         plans.findActiveFrom(ids, year).forEach { planByParcel.putIfAbsent(it.parcelId, it) }
-        val work = works.findByFarmIdAndStatusInOrderByStartedAtAsc(auth.farmId(), WorkService.ACTIVE)
-        val irrigation = runs.findByFarmIdAndStatusInOrderByStartedAtAsc(auth.farmId(), WorkService.ACTIVE)
+        val work = works.findByFarmIdAndStatusInOrderByStartedAtAsc(auth.farmId, WorkService.ACTIVE)
+        val irrigation = runs.findByFarmIdAndStatusInOrderByStartedAtAsc(auth.farmId, WorkService.ACTIVE)
         val openTasks = HashMap<UUID, Long>()
-        for (row in tasks.countOpenByParcel(auth.farmId())) {
+        for (row in tasks.countOpenByParcel(auth.farmId)) {
             openTasks[row[0] as UUID] = row[1] as Long
         }
 

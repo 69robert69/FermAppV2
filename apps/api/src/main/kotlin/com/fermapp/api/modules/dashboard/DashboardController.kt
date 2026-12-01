@@ -89,7 +89,7 @@ class DashboardController(
     @Transactional(readOnly = true)
     fun dashboard(auth: AuthContext): ResponseEntity<ApiResponse<Dashboard>> {
         val year = Times.currentLocalYear()
-        val farmId = auth.farmId()
+        val farmId = auth.farmId
         val now = Times.now()
         val active = parcels.findByFarmIdAndArchivedAtIsNull(farmId)
         val current = seasons.findActiveForYear(farmId, year)
@@ -123,7 +123,7 @@ class DashboardController(
     @Operation(summary = "Changes since the last offline sync")
     @Transactional(readOnly = true)
     fun changes(auth: AuthContext, @RequestParam(required = false) since: Instant?): ResponseEntity<ApiResponse<SyncChanges>> {
-        val farmId = auth.farmId()
+        val farmId = auth.farmId
         val serverTime = Times.now()
         val latest = PageRequest.of(0, 500)
         return ApiResponse.ok(

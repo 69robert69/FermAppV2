@@ -72,7 +72,7 @@ class WeatherController(
         @PathVariable id: UUID,
         @RequestParam(defaultValue = "7d") @Pattern(regexp = "24h|7d|14d") range: String,
     ): ResponseEntity<ApiResponse<ForecastResponse>> {
-        val parcel = access.requireParcel(auth.farmId(), id)
+        val parcel = access.requireParcel(auth.farmId, id)
         val forecast = openMeteo.getForecast(parcel.centerLat, parcel.centerLng)
         val now = Times.now()
         val hours = OpenMeteoClient.upcomingHours(forecast, now)
@@ -98,7 +98,7 @@ class WeatherController(
         @PathVariable id: UUID,
         @RequestParam(defaultValue = "30d") @Pattern(regexp = "30d|12m") range: String,
     ): ResponseEntity<ApiResponse<HistoryResponse>> {
-        val parcel = access.requireParcel(auth.farmId(), id)
+        val parcel = access.requireParcel(auth.farmId, id)
         val end = Instant.now().minusMillis(2 * Times.DAY_MS).atZone(ZoneOffset.UTC)
         val start = if (range == "30d") end.minusDays(29) else end.minusYears(1)
         val days = openMeteo.getHistory(
@@ -112,7 +112,7 @@ class WeatherController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Optimal windows for field work over the next 7 days")
     fun windows(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<List<OperationWindows>>> {
-        val parcel = access.requireParcel(auth.farmId(), id)
+        val parcel = access.requireParcel(auth.farmId, id)
         val forecast = openMeteo.getForecast(parcel.centerLat, parcel.centerLng)
         val now = Times.now()
         val from = OpenMeteoClient.localHour(forecast, now)
@@ -137,7 +137,7 @@ class WeatherController(
         @RequestParam(defaultValue = "50") @Min(1) @Max(200) limit: Int,
     ): ResponseEntity<ApiResponse<List<AlertWithParcel>>> {
         val page = PageRequest.of(0, limit)
-        val found = if (parcelId == null) alerts.findLatest(auth.farmId(), page) else alerts.findLatestForParcel(auth.farmId(), parcelId, page)
+        val found = if (parcelId == null) alerts.findLatest(auth.farmId, page) else alerts.findLatestForParcel(auth.farmId, parcelId, page)
         return ApiResponse.ok(found.map { AlertWithParcel.of(it) })
     }
 
@@ -145,7 +145,7 @@ class WeatherController(
     @Access(AccessGroup.ALL)
     @Operation(summary = "Check weather alerts for the parcel now")
     fun check(auth: AuthContext, @PathVariable id: UUID): ResponseEntity<ApiResponse<List<AlertView>>> =
-        ApiResponse.ok(weather.checkParcelAlerts(access.requireParcel(auth.farmId(), id)))
+        ApiResponse.ok(weather.checkParcelAlerts(access.requireParcel(auth.farmId, id)))
 
     private companion object {
         val OPERATIONS = listOf(FieldOperation.SPRAYING, FieldOperation.FERTILIZING, FieldOperation.SOWING, FieldOperation.HARVESTING)

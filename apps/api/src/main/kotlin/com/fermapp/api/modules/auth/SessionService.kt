@@ -26,12 +26,12 @@ class SessionService(
         record.farmId = farmId
         record.familyId = familyId ?: UUID.randomUUID()
         record.tokenHash = TokenHashing.sha256(token)
-        record.expiresAt = Times.now().plusMillis(properties.refreshTokenTtlDays() * Times.DAY_MS)
+        record.expiresAt = Times.now().plusMillis(properties.refreshTokenTtlDays * Times.DAY_MS)
         refreshTokens.save(record)
         return token
     }
 
     @JvmOverloads
     fun issueSession(auth: AuthContext, familyId: UUID? = null): SessionTokens =
-        SessionTokens(jwt.sign(auth), issueRefreshToken(auth.userId(), auth.farmId(), familyId), jwt.accessTtlSeconds())
+        SessionTokens(jwt.sign(auth), issueRefreshToken(auth.userId, auth.farmId, familyId), jwt.accessTtlSeconds())
 }
